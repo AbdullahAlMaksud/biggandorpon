@@ -8,7 +8,7 @@ Biggandorpon (বিজ্ঞান দর্পণ) is a Bangla science news re
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
-[![Gemini](https://img.shields.io/badge/Gemini-AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Workers AI](https://img.shields.io/badge/Cloudflare-Workers_AI-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers-ai/)
 
 [Live reader](https://biggandorpon.vercel.app/) · [API health](https://biggandorpon-api.onrender.com/health) · [MCP endpoint](https://biggandorpon-api.onrender.com/mcp)
 
@@ -44,7 +44,7 @@ The reader and backend share TypeScript types and Zod schemas for articles, sour
 ```text
 biggandorpon/
 ├── apps/
-│   ├── web/             # Next.js reader, pipeline controls, and internal Gemini relay
+│   ├── web/             # Next.js reader and pipeline controls
 │   └── server/          # Hono REST API, RSS pipeline, scheduler, and MCP server
 ├── packages/
 │   └── shared/          # TypeScript types, Zod schemas, and the source allowlist
@@ -72,10 +72,10 @@ biggandorpon/
 |---|---|
 | Web reader | Next.js 16 App Router, React 19, Tailwind CSS 3, Radix UI, and Lucide React |
 | Backend | Node.js, Hono, Mongoose, and MongoDB |
-| News processing | RSS Parser, Cheerio, Google Gemini structured output, and node-cron |
+| News processing | RSS Parser, Cheerio, Cloudflare Workers AI structured output, and node-cron |
 | Shared validation | TypeScript 5 and Zod 4 |
 | Workspace tooling | pnpm 10, Turborepo, and Node.js test runner |
-| Production | Vercel for the reader and Gemini relay, Render for the API and pipeline |
+| Production | Vercel for the reader, Render for the API and pipeline |
 
 ---
 
@@ -85,7 +85,7 @@ biggandorpon/
 
 - [Node.js](https://nodejs.org/) 24.x or 22.12+ on the 22.x line
 - [pnpm](https://pnpm.io/installation) 10.34.9, as pinned in the root manifest
-- A reachable MongoDB instance and a [Gemini API key](https://aistudio.google.com/api-keys)
+- A reachable MongoDB instance and a [Cloudflare Workers Free account with a Workers AI API token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)
 
 ### Initial Monorepo Setup
 
@@ -95,7 +95,7 @@ cd biggandorpon
 pnpm install --frozen-lockfile
 ```
 
-1. Copy [apps/server/.env.example](apps/server/.env.example) to `apps/server/.env`. Set `MONGODB_URI`, `GEMINI_API_KEY`, and an `API_SECRET` of at least 32 characters.
+1. Copy [apps/server/.env.example](apps/server/.env.example) to `apps/server/.env`. Set `MONGODB_URI`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and an `API_SECRET` of at least 32 characters.
 2. Copy [apps/web/.env.example](apps/web/.env.example) to `apps/web/.env.local`. Set `SITE_URL=http://localhost:3000`, keep `NEWS_API_URL=http://127.0.0.1:4000`, and use the same `API_SECRET`.
 3. Start the reader and API from the repository root.
 
@@ -126,12 +126,11 @@ Open the [local reader](http://localhost:3000). The backend registers the defaul
 | Service | Setting | Purpose |
 |---|---|---|
 | API | `MONGODB_URI` | MongoDB connection string. |
-| API | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini credentials and model for direct requests. The default model is `gemini-3.5-flash-lite`. |
-| API and reader | `API_SECRET` | Shared server-side secret for protected pipeline requests and the Gemini relay. |
+| API | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Cloudflare account ID and account-scoped Workers AI token. The API calls `@cf/google/gemma-4-26b-a4b-it` directly. |
+| API and reader | `API_SECRET` | Shared server-side secret for protected pipeline requests. |
 | API | `CORS_ORIGINS` | Comma-separated browser origins allowed by the API. |
 | API | `PIPELINE_CRON`, `PIPELINE_TIMEZONE` | Schedule for the running backend. The defaults are 07:00 in `Asia/Dhaka`. |
 | Reader | `NEWS_API_URL`, `SITE_URL` | Backend API origin and public reader origin. |
-| Production relay | `GEMINI_RELAY_URL` on Render, `GEMINI_API_KEY` on Vercel | Routes Gemini requests through the authenticated Vercel function. The Vercel key is a sensitive, server-side environment variable. |
 
 Keep credentials in local environment files or the hosting provider’s secret settings.
 
@@ -155,7 +154,7 @@ Connect MCP clients with Streamable HTTP at the [MCP endpoint](https://biggandor
 
 - **Render** builds and runs the backend from `main` using [render.yaml](render.yaml). Free-tier idling can delay a first request and prevent an in-process scheduled run while the service is asleep. Previously saved articles remain available after the API wakes.
 - **Vercel** serves the reader from `apps/web` using [apps/web/vercel.json](apps/web/vercel.json). From the linked repository root, run `vercel deploy --prod --scope al-maksud-labs` to deploy the production reader.
-- **Gemini relay.** Production sends Gemini requests from Render to the authenticated Vercel function. The Vercel function holds the sensitive Gemini key and forwards requests to Google’s API.
+- **Cloudflare Workers AI.** Set the account ID and token in the Render service environment before deploying the backend. Use the Workers Free plan for a hard daily limit of 10,000 Neurons. The allowance resets at 00:00 UTC. Check usage in the Workers AI dashboard. [Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
 
 ---
 

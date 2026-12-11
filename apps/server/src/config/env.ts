@@ -8,12 +8,8 @@ export const databaseEnvSchema = z.object({
 const schema = databaseEnvSchema.extend({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  GEMINI_API_KEY: z.string().trim().min(1),
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
-  GEMINI_RELAY_URL: z.url().refine((value) => {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
-  }, 'Use an HTTPS relay URL without credentials or query parameters').optional(),
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().regex(/^[0-9a-f]{32}$/i),
+  CLOUDFLARE_API_TOKEN: z.string().trim().min(1),
   API_SECRET: z.string().min(32),
   CORS_ORIGINS: z.string().default('http://localhost:3000').transform((value, context) => {
     const origins = value.split(',').map((origin) => origin.trim()).filter(Boolean);

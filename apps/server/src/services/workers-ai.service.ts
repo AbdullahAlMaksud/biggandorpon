@@ -1,4 +1,3 @@
-import { ApiError, GoogleGenAI } from '@google/genai';
 import { newsHeadlineSchema, articleTextSegments, articlePlainText, articleBodySchema, articleContentVersion } from '@ai-news/shared';
 import type { ArticleBlock } from '@ai-news/shared';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -41,34 +40,10 @@ const translationJsonSchema = {
   },
 };
 
-const providerErrorSchema = z.object({
-  error: z.object({
-    status: z.string().optional(),
-    message: z.string().optional(),
-    details: z.array(z.object({ reason: z.string().optional(), retryDelay: z.string().optional() })).optional(),
-  }),
-});
-
-function readProviderError(error: unknown) {
-  if (!(error instanceof ApiError)) return undefined;
-  try {
-    return providerErrorSchema.safeParse(JSON.parse(error.message)).data?.error;
-  } catch {
-    return undefined;
-  }
-}
-
 export type GroupingEvidence = { title: string; snippet: string; date: string };
 
-export function createGemini(env: Pick<AppEnv, 'GEMINI_API_KEY' | 'GEMINI_MODEL' | 'GEMINI_RELAY_URL' | 'API_SECRET' | 'AI_REQUEST_INTERVAL_MS'>) {
-  const relay = env.GEMINI_RELAY_URL;
-  const client = new GoogleGenAI({
-    apiKey: relay ? 'internal-relay' : env.GEMINI_API_KEY,
-    httpOptions: {
-      timeout: 90000,
-      ...(relay && { baseUrl: relay, headers: { 'x-api-secret': env.API_SECRET } }),
-    },
-  });
+export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLOUDFLARE_API_TOKEN' | 'AI_REQUEST_INTERVAL_MS'>, request: typeof fetch = fetch) {
+  const endpoint = 'https://api.cloudflare.com/client/v4/accounts/' + env.CLOUDFLARE_ACCOUNT_ID + '/ai/v1/chat/completions';
   let lastRequestAt = 0;
 
   async function generate<T>(
@@ -81,49 +56,58 @@ export function createGemini(env: Pick<AppEnv, 'GEMINI_API_KEY' | 'GEMINI_MODEL'
   ): Promise<T> {
     for (let attempt = 0; attempt < 3; attempt++) {
       signal.throwIfAborted();
+      const wait = lastRequestAt + env.AI_REQUEST_INTERVAL_MS - Date.now();
+      if (wait > 0) await delay(wait, undefined, { signal });
+      lastRequestAt = Date.now();
+      let status = 0;
+      let retryMs = 1500 * 2 ** attempt;
+      let providerCode: number | undefined;
       try {
-        const wait = lastRequestAt + env.AI_REQUEST_INTERVAL_MS - Date.now();
-        if (wait > 0) await delay(wait, undefined, { signal });
-        lastRequestAt = Date.now();
-        const response = await client.models.generateContent({
-          model: env.GEMINI_MODEL,
-          contents: JSON.stringify(input),
-          config: {
-            abortSignal: signal,
-            systemInstruction: instruction,
-            responseMimeType: 'application/json',
-            responseJsonSchema: jsonSchema,
-          },
+        const response = await request(endpoint, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + env.CLOUDFLARE_API_TOKEN, 'Content-Type': 'application/json' },
+          signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
+          body: JSON.stringify({
+            model: '@cf/google/gemma-4-26b-a4b-it',
+            messages: [
+              { role: 'system', content: instruction },
+              { role: 'user', content: JSON.stringify(input) },
+            ],
+            response_format: { type: 'json_schema', json_schema: { name: operation, schema: jsonSchema } },
+            temperature: 0.1,
+            max_completion_tokens: operation === 'translation' ? 4096 : 2048,
+          }),
         });
-
-        return parse(JSON.parse(response.text ?? ''));
+        status = response.status;
+        const retryAfter = response.headers.get('retry-after');
+        if (retryAfter) {
+          const ms = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+          if (Number.isFinite(ms)) retryMs = Math.max(retryMs, ms);
+        }
+        const payload = await response.json();
+        providerCode = Number(payload?.errors?.[0]?.code ?? payload?.error?.code) || undefined;
+        if (providerCode === 3036) {
+          throw new AppError(429, 'AI_QUOTA_EXHAUSTED', 'Cloudflare Workers AI-এর দৈনিক ফ্রি সীমা শেষ। বাংলাদেশ সময় সকাল ৬টায় কোটা ফিরবে।');
+        }
+        if (!response.ok) throw new Error('Workers AI request failed');
+        const choice = payload?.choices?.[0];
+        if (choice?.finish_reason !== 'stop') throw new Error('Incomplete Workers AI response');
+        return parse(JSON.parse(choice.message.content));
       } catch (error) {
         signal.throwIfAborted();
-        const status = typeof error === 'object' && error && 'status' in error ? Number(error.status) : 0;
-        const provider = readProviderError(error);
+        if (error instanceof AppError) throw error;
         const permanent = status >= 400 && status < 500 && status !== 408 && status !== 429;
-        if (permanent || attempt === 2) {
-          console.error('Gemini structured generation failed', {
-            operation,
-            model: env.GEMINI_MODEL,
-            status: status || undefined,
-            errorType: error instanceof Error ? error.name : 'Unknown',
-            providerStatus: provider?.status,
-            providerReasons: provider?.details?.flatMap(({ reason }) => reason ? [reason] : []),
-            providerMessage: provider?.message?.replaceAll(env.GEMINI_API_KEY, '[redacted]')
-              .replace(/(?:AIza[\w-]{20,}|AQ\.[\w-]{20,})/g, '[redacted]').slice(0, 400),
-          });
-          throw new AppError(502, 'AI_GENERATION_FAILED', 'Gemini could not produce a valid result');
+        if (permanent || attempt === 2 || retryMs > 90000) {
+          console.error('Workers AI generation failed', { operation, status, providerCode });
+          if (status === 401 || status === 403) {
+            throw new AppError(502, 'AI_ACCESS_DENIED', 'Cloudflare Workers AI-এর অ্যাক্সেস যাচাই করা যায়নি।');
+          }
+          throw new AppError(502, 'AI_GENERATION_FAILED', 'Cloudflare Workers AI থেকে গ্রহণযোগ্য উত্তর পাওয়া যায়নি।');
         }
-        const retryDelay = provider?.details?.find(({ retryDelay }) => retryDelay)?.retryDelay;
-        const retrySeconds = /^(\d+(?:\.\d+)?)s$/.exec(retryDelay ?? '')?.[1];
-        await delay(Math.max(
-          status === 429 ? 30000 * (attempt + 1) : 1500 * 2 ** attempt,
-          Number(retrySeconds ?? 0) * 1000,
-        ), undefined, { signal });
+        await delay(retryMs, undefined, { signal });
       }
     }
-    throw new Error('Gemini retry loop ended unexpectedly');
+    throw new Error('Workers AI retry loop ended unexpectedly');
   }
 
   return {
@@ -169,15 +153,28 @@ export function createGemini(env: Pick<AppEnv, 'GEMINI_API_KEY' | 'GEMINI_MODEL'
     async translateArticle(title: string, sourceBody: ArticleBlock[], signal: AbortSignal) {
       const body = structuredClone(articleBodySchema.parse(sourceBody));
       const runs = articleTextSegments(body).filter((run) => run.text.trim() && !run.marks.includes('code'));
-      const segments = runs.map((run, id) => ({ id, text: run.text }));
+      const chunkSize = 2200;
+      const segments: { id: number; text: string; runIndex: number }[] = [];
+      for (const [runIndex, run] of runs.entries()) {
+        let remaining = run.text;
+        while (remaining.length > chunkSize) {
+          const prefix = remaining.slice(0, chunkSize);
+          const boundary = prefix.search(/\s+\S*$/u);
+          const end = boundary > 0 ? boundary : chunkSize;
+          segments.push({ id: segments.length, text: remaining.slice(0, end), runIndex });
+          remaining = remaining.slice(end);
+        }
+        if (remaining) segments.push({ id: segments.length, text: remaining, runIndex });
+      }
+      const translatedParts: string[] = [];
       let translatedTitle = '';
       let offset = 0;
       while (offset < segments.length) {
         const chunk: { id: number; text: string }[] = [];
         let length = 0;
-        while (offset < segments.length && (length + segments[offset]!.text.length <= 6000 || chunk.length === 0)) {
+        while (offset < segments.length && chunk.length < 48 && (length + segments[offset]!.text.length <= chunkSize || chunk.length === 0)) {
           const segment = segments[offset++]!;
-          chunk.push(segment);
+          chunk.push({ id: segment.id, text: segment.text });
           length += segment.text.length;
         }
         const result = await generate(
@@ -200,10 +197,12 @@ export function createGemini(env: Pick<AppEnv, 'GEMINI_API_KEY' | 'GEMINI_MODEL'
         );
         translatedTitle ||= result.title;
         for (const { id, text } of result.texts) {
-          const run = runs[id]!;
-          run.text = (/^\s/.test(run.text) ? ' ' : '') + text.trim() + (/\s$/.test(run.text) ? ' ' : '');
+          const source = segments[id]!.text;
+          translatedParts[id] = (/^\s/.test(source) ? ' ' : '') + text.trim() + (/\s$/.test(source) ? ' ' : '');
         }
       }
+      for (const run of runs) run.text = '';
+      for (const segment of segments) runs[segment.runIndex]!.text += translatedParts[segment.id]!;
       if (!translatedTitle) throw new Error('The article has no translatable text');
       return { title: translatedTitle, body, translation: articlePlainText(body), translationVersion: articleContentVersion };
     },

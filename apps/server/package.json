@@ -8,14 +8,13 @@
     "dev": "node --env-file-if-exists=.env --watch --import tsx src/index.ts",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/services/article-body.test.ts src/services/news-headline.test.ts src/services/pipeline-refresh.test.ts src/services/translation-numbers.test.ts",
+    "test": "node --import tsx --test src/services/article-body.test.ts src/services/news-headline.test.ts src/services/pipeline-refresh.test.ts src/services/translation-numbers.test.ts src/services/workers-ai.test.ts",
     "seed": "node --env-file-if-exists=.env --import tsx src/seed.ts",
     "mcp:check": "node scripts/check-mcp.mjs",
     "pipeline:run": "node --env-file-if-exists=.env scripts/run-pipeline.mjs"
   },
   "dependencies": {
     "@ai-news/shared": "workspace:*",
-    "@google/genai": "^1.30.0",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.26.0",
     "cheerio": "^1.1.2",

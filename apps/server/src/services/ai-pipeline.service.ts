@@ -5,8 +5,8 @@ import type { PipelineProgress, PipelineResult, PipelineMode } from '@ai-news/sh
 import type { AppEnv } from '../config/env.js';
 import { AppError } from '../middleware/error.middleware.js';
 import { ArticleModel } from '../models/article.model.js';
-import { createGemini } from './gemini.service.js';
-import type { GroupingEvidence } from './gemini.service.js';
+import { createWorkersAI } from './workers-ai.service.js';
+import type { GroupingEvidence } from './workers-ai.service.js';
 import { createPipelineRunner } from './pipeline-job.service.js';
 import { scrapeRecentArticles } from './scraper.service.js';
 import type { ScrapedArticle } from './scraper.service.js';
@@ -34,9 +34,13 @@ type SelectedStory = {
   sourceCount: number;
   publishedDate: Date;
 };
-type Gemini = ReturnType<typeof createGemini>;
+type WorkersAI = ReturnType<typeof createWorkersAI>;
 const RECONCILE_WINDOW = 3 * 24 * 60 * 60 * 1000;
-const MAX_GROUPING_INPUTS = 240;
+const MAX_GROUPING_INPUTS = 80;
+
+function isProviderUnavailable(error: unknown) {
+  return error instanceof AppError && ['AI_QUOTA_EXHAUSTED', 'AI_ACCESS_DENIED'].includes(error.code);
+}
 
 function groupingEvidence(item: Evidence): GroupingEvidence {
   return {
@@ -54,7 +58,7 @@ function batches<T>(items: T[], size: number) {
   return result;
 }
 
-async function clusterEvidence(evidence: Evidence[], gemini: Gemini, signal: AbortSignal) {
+async function clusterEvidence(evidence: Evidence[], ai: WorkersAI, signal: AbortSignal) {
   const parents = evidence.map((_, index) => index);
   function root(index: number) {
     let parent = parents[index] ?? index;
@@ -66,7 +70,7 @@ async function clusterEvidence(evidence: Evidence[], gemini: Gemini, signal: Abo
   }
 
   async function mergeGroups(indices: number[]) {
-    const groups = await gemini.group(indices.map((index) => groupingEvidence(evidence[index]!)), signal);
+    const groups = await ai.group(indices.map((index) => groupingEvidence(evidence[index]!)), signal);
     for (const [first, ...rest] of groups) {
       if (first === undefined) continue;
       const target = root(indices[first]!);
@@ -140,7 +144,7 @@ function rankGroups(groups: Evidence[][], storedUrls: Map<string, number>, topLi
 }
 
 export function createNewsPipeline(env: AppEnv) {
-  const gemini = createGemini(env);
+  const ai = createWorkersAI(env);
 
   async function latestCandidates(articles: ScrapedArticle[]) {
     const latest = newsSources.flatMap((source) => {
@@ -189,9 +193,9 @@ export function createNewsPipeline(env: AppEnv) {
     let ranked: SelectedStory[];
     await report({ stage: 'filtering' });
     const scienceArticles: ScrapedArticle[] = [];
-    for (const batch of batches(scrape.articles, 100)) {
-      const ids = await gemini.selectScience(batch.map((item) => ({
-        title: item.title, snippet: item.snippet, date: item.publishedDate.toISOString(),
+    for (const batch of batches(scrape.articles, 48)) {
+      const ids = await ai.selectScience(batch.map((item) => ({
+        title: item.title.slice(0, 300), snippet: item.snippet.slice(0, 360), date: item.publishedDate.toISOString(),
       })), signal);
       scienceArticles.push(...ids.map((id) => batch[id]!));
     }
@@ -218,7 +222,7 @@ export function createNewsPipeline(env: AppEnv) {
       ...existing.map((item) => ({ ...item, kind: 'stored' as const })),
       ...scienceArticles.map((item) => ({ ...item, kind: 'fresh' as const })),
     ];
-    const { groups, storedUrls } = await clusterEvidence(evidence, gemini, signal);
+    const { groups, storedUrls } = await clusterEvidence(evidence, ai, signal);
     ranked = rankGroups(groups, storedUrls, env.PIPELINE_TOP_LIMIT);
     }
     result.selectedStories = ranked.length;
@@ -246,12 +250,13 @@ export function createNewsPipeline(env: AppEnv) {
               try {
                 const { body, coverImages } = await readArticlePage(candidate.url, signal);
                 translated = {
-                  ...await gemini.translateArticle(candidate.title, body, signal),
+                  ...await ai.translateArticle(candidate.title, body, signal),
                   coverImages,
                   translatedSource: { name: candidate.name, url: candidate.url },
                 };
                 break;
-              } catch {
+              } catch (error) {
+                if (isProviderUnavailable(error)) throw error;
                 signal.throwIfAborted();
               }
             }
@@ -281,6 +286,7 @@ export function createNewsPipeline(env: AppEnv) {
           }
           result.savedArticles++;
         } catch (error) {
+          if (isProviderUnavailable(error)) throw error;
           signal.throwIfAborted();
           console.error('Could not publish a selected story', {
             errorType: error instanceof Error ? error.name : 'Unknown',
