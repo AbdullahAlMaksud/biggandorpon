@@ -62,6 +62,7 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
       let status = 0;
       let retryMs = 1500 * 2 ** attempt;
       let providerCode: number | undefined;
+      let finishReason: string | undefined;
       try {
         const response = await request(endpoint, {
           method: 'POST',
@@ -70,11 +71,12 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
           body: JSON.stringify({
             model: '@cf/google/gemma-4-26b-a4b-it',
             messages: [
-              { role: 'system', content: instruction },
+              { role: 'system', content: instruction + '\nReturn only a JSON object matching this schema: ' + JSON.stringify(jsonSchema) },
               { role: 'user', content: JSON.stringify(input) },
             ],
             response_format: { type: 'json_schema', json_schema: { name: operation, schema: jsonSchema } },
             temperature: 0.1,
+            chat_template_kwargs: { enable_thinking: false },
             max_completion_tokens: operation === 'translation' ? 4096 : 2048,
           }),
         });
@@ -90,13 +92,21 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
           throw new AppError(429, 'AI_QUOTA_EXHAUSTED', 'Cloudflare Workers AI-এর দৈনিক ফ্রি সীমা শেষ। বাংলাদেশ সময় সকাল ৬টায় কোটা ফিরবে।');
         }
         if (!response.ok) throw new Error('Workers AI request failed');
-        const choice = payload?.choices?.[0];
-        if (choice?.finish_reason !== 'stop') throw new Error('Incomplete Workers AI response');
-        return parse(JSON.parse(choice.message.content));
+        const choice = (payload?.choices ?? payload?.result?.choices)?.[0];
+        finishReason = choice?.finish_reason;
+        if (finishReason !== 'stop') throw new Error('Incomplete Workers AI response');
+        const content = choice.message.content.trim();
+        const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(content);
+        return parse(JSON.parse(fenced?.[1] ?? content));
       } catch (error) {
         signal.throwIfAborted();
         if (error instanceof AppError) throw error;
         const permanent = status >= 400 && status < 500 && status !== 408 && status !== 429;
+        console.warn('Workers AI attempt failed', {
+          operation, status, providerCode, finishReason, attempt: attempt + 1,
+          validation: error instanceof z.ZodError ? error.issues.map(({ path, code }) => ({ path, code })).slice(0, 3)
+            : error instanceof Error ? error.name : undefined,
+        });
         if (permanent || attempt === 2 || retryMs > 90000) {
           console.error('Workers AI generation failed', { operation, status, providerCode });
           if (status === 401 || status === 403) {
