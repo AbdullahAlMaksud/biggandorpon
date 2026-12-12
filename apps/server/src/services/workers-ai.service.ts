@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import type { AppEnv } from '../config/env.js';
 import { AppError } from '../middleware/error.middleware.js';
-import { checkHeadline, checkTranslation, segmentTargets, TranslationError, translationInstructions, translationTargets, type Segment } from './translation-editor.js';
+import { checkHeadline, checkTranslation, finishSentences, segmentTargets, TranslationError, translationInstructions, translationTargets, type Segment } from './translation-editor.js';
 
 const groupsSchema = z.strictObject({
   groups: z.array(z.array(z.number().int().nonnegative()).min(1)).min(1),
@@ -261,6 +261,7 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
       const assembled = runs.map(() => '');
       for (const segment of segments) assembled[segment.runIndex] += translatedParts[segment.id]!;
       runs.forEach((run, index) => run.apply(assembled[index]!));
+      finishSentences(body);
       articleBodySchema.parse(body);
       const translation = articlePlainText(body);
       if (!translatedTitle) {

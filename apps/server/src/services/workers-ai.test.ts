@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkTranslation, type Segment } from './translation-editor.js';
+import { checkTranslation, finishSentences, type Segment } from './translation-editor.js';
 import { createWorkersAI } from './workers-ai.service.js';
 
 const env = { CLOUDFLARE_ACCOUNT_ID: '0'.repeat(32), CLOUDFLARE_API_TOKEN: 'test-token', AI_REQUEST_INTERVAL_MS: 0 };
@@ -177,4 +177,31 @@ test('requests all linked spans of a missing paragraph and retains verified neig
   assert.deepEqual(seen, [[0, 1, 2], [1, 2]]);
   assert.equal(result.title, headline);
   assert.deepEqual(result.translation, ['পর্যবেক্ষণ', 'এটি দেখেছে নাসা']);
+});
+
+test('catches a country substitution even when the translation is fluent', () => {
+  const source = [paragraph('Researchers in Japan published a study.')];
+  assert.throws(() => checkTranslation(source, [{ id: 0, text: 'জার্মানির গবেষকেরা গবেষণা প্রকাশ করেছেন।' }]), /জাপান/);
+  assert.doesNotThrow(() => checkTranslation(source, [{ id: 0, text: 'জাপানের গবেষকেরা গবেষণা প্রকাশ করেছেন।' }]));
+});
+
+test('finishes Bangla sentences at link boundaries without touching decimal points', () => {
+  const content = ['গবেষণা শেষ।', 'ফল প্রকাশিত হয়েছে ', 'সাময়িকীতে', '.'].map(text => ({ text, marks: [] }));
+  const numbers = ['১', '.', '৫'].map(text => ({ text, marks: [] }));
+  finishSentences([{ type: 'paragraph', content }, { type: 'paragraph', content: numbers }]);
+  assert.equal(content.map(run => run.text).join(''), 'গবেষণা শেষ। ফল প্রকাশিত হয়েছে সাময়িকীতে।');
+  assert.equal(numbers.map(run => run.text).join(''), '১.৫');
+});
+
+test('detects repeated words on either side of an inline link', () => {
+  const chunk = [paragraph('under '), { ...paragraph('medieval law', 1), group: 0, linked: true }];
+  assert.throws(() => checkTranslation(chunk, [
+    { id: 0, text: 'একসময় মধ্যযুগীয়' }, { id: 1, text: 'মধ্যযুগীয় আইন' },
+  ]), /repeat/);
+  assert.throws(() => checkTranslation(chunk, [
+    { id: 0, text: 'মধ্য সার্বিয়ার' }, { id: 1, text: 'সার্বিয়া' },
+  ]), /repeat/);
+  const content = [{ text: 'প্রচলিত আইন', marks: [], href: 'https://example.org/' }, { text: 'অনুযায়ী', marks: [] }];
+  finishSentences([{ type: 'paragraph', content }]);
+  assert.equal(content.map(run => run.text).join(''), 'প্রচলিত আইন অনুযায়ী');
 });
