@@ -77,13 +77,16 @@ function containsEnglish(text: string) {
     /[অ-হািীুূেৈোৌ][a-z]{3,}|[a-z]{3,}[অ-হািীুূেৈোৌ]/u.test(prose);
 }
 
-export function checkTranslation(chunk: Segment[], title: string, outputs: { id: number; text: string }[]) {
+export function checkHeadline(title: string) {
+  if (containsEnglish(title) || !/[অ-হ]/u.test(title) || /<[^>]+>/.test(title)) {
+    throw new TranslationError('Write the entire headline in Bangla.');
+  }
+}
+
+export function checkTranslation(chunk: Segment[], outputs: { id: number; text: string }[]) {
   const translated = new Map(outputs.map(({ id, text }) => [id, text]));
   if (outputs.length !== chunk.length || translated.size !== chunk.length || chunk.some(({ id }) => !translated.has(id))) {
     throw new TranslationError('Return every input id exactly once, with its full translation.');
-  }
-  if (containsEnglish(title) || !/[অ-হ]/u.test(title) || /<[^>]+>/.test(title)) {
-    throw new TranslationError('Write the entire headline in Bangla.');
   }
   const groups = new Map<number, { source: string[]; result: string[] }>();
   for (const { id, text: source, group, field } of chunk) {

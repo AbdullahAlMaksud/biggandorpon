@@ -79,7 +79,7 @@ export function VisitNewsRefresh() {
     <Alert role="status" aria-live="polite" className="pr-12">
       <Button variant="ghost" size="icon" aria-label="আপডেট বার্তা বন্ধ করুন" onClick={() => setDismissed(true)} className="absolute right-2 top-2"><X aria-hidden="true" /></Button>
       <AlertDescription className="text-base leading-relaxed">
-        {running ? <span className="flex items-center gap-2"><Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />নতুন খবর সংগ্রহ ও অনুবাদ চলছে… {job.total > 0 && banglaNumber.format(job.processed) + '/' + banglaNumber.format(job.total) + 'টি প্রস্তুত।'}</span>
+        {running ? <span className="flex items-center gap-2"><Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />নতুন খবর সংগ্রহ ও অনুবাদ চলছে… {job.total > 0 && banglaNumber.format(job.processed) + '/' + banglaNumber.format(job.total) + 'টির কাজ শেষ। প্রকাশিত ' + banglaNumber.format(job.saved) + 'টি।'}</span>
           : job?.stage === 'completed' ? 'স্বয়ংক্রিয় আপডেট শেষ। ' + banglaNumber.format(job.saved) + 'টি খবর পড়ার জন্য প্রস্তুত।' + (job.mode === 'trending' && job.total < 4 ? ' একাধিক পোর্টালে প্রকাশিত চারটি যোগ্য নতুন খবর পাওয়া যায়নি। বিকল্পের জন্য নতুন খবর বাটন খুলুন।' : '')
           : job?.message}
         {running && <Progress value={progress} aria-label="স্বয়ংক্রিয় খবর তৈরির অগ্রগতি" className="mt-3 h-1" />}

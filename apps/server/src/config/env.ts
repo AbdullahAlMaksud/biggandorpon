@@ -31,7 +31,7 @@ const schema = databaseEnvSchema.extend({
     }
   }, 'Invalid IANA time zone').default('Asia/Dhaka'),
   PIPELINE_TOP_LIMIT: z.coerce.number().int().min(1).max(50).default(4).transform((value) => Math.min(value, 4)),
-  PIPELINE_MAX_SECONDS: z.coerce.number().int().min(60).max(1800).default(600),
+  PIPELINE_MAX_SECONDS: z.coerce.number().int().min(60).max(1800).default(1200),
   PIPELINE_COOLDOWN_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   AI_REQUEST_INTERVAL_MS: z.coerce.number().int().min(1000).max(60000).default(7000),
   PIPELINE_LEASE_SECONDS: z.coerce.number().int().min(60).max(1800).default(300),

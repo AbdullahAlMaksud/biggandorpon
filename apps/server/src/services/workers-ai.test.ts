@@ -98,19 +98,19 @@ function paragraph(text: string, id = 0): Segment {
 test('blocks partial translations, injected output and incomplete batches', () => {
   const chunk = [paragraph('The result is uncertain. The scientists will investigate further. '.repeat(4))];
   for (const answer of ['More research is needed.', 'ফল অনিশ্চিত। More research is needed.', 'গবেষকেরা আরও পরীক্ষা করবেন।', '<script>ফল অনিশ্চিত</script>', '…']) {
-    assert.throws(() => checkTranslation(chunk, headline, [{ id: 0, text: answer }]));
+    assert.throws(() => checkTranslation(chunk, [{ id: 0, text: answer }]));
   }
-  assert.throws(() => checkTranslation(chunk, headline, []), /exactly once/);
-  assert.throws(() => checkTranslation(chunk, headline, [{ id: 0, text: 'ফল' }, { id: 0, text: 'ফল' }]), /exactly once/);
+  assert.throws(() => checkTranslation(chunk, []), /exactly once/);
+  assert.throws(() => checkTranslation(chunk, [{ id: 0, text: 'ফল' }, { id: 0, text: 'ফল' }]), /exactly once/);
 });
 
 test('checks numerals per paragraph and blocks repeated link text', () => {
   const left = paragraph('In 2020 there were');
   const right = paragraph('10 observations.', 1);
   const reordered = [{ id: 0, text: '১০টি পর্যবেক্ষণ' }, { id: 1, text: '২০২০ সালে করা হয়।' }];
-  assert.throws(() => checkTranslation([left, right], headline, reordered), /numerals/);
-  assert.doesNotThrow(() => checkTranslation([left, { ...right, group: 0 }], headline, reordered));
-  assert.throws(() => checkTranslation([paragraph('Space agency '), { ...paragraph('NASA', 1), group: 0, linked: true }], headline,
+  assert.throws(() => checkTranslation([left, right], reordered), /numerals/);
+  assert.doesNotThrow(() => checkTranslation([left, { ...right, group: 0 }], reordered));
+  assert.throws(() => checkTranslation([paragraph('Space agency '), { ...paragraph('NASA', 1), group: 0, linked: true }],
     [{ id: 0, text: 'মহাকাশ সংস্থা নাসা' }, { id: 1, text: 'নাসা' }]), /repeat/);
 });
 
@@ -132,4 +132,25 @@ test('translates image text once, leaving code and links untouched', async () =>
   assert.equal(result.body[1]?.type === 'image' && result.body[1].alt, 'পৃষ্ঠে বরফ');
   assert.deepEqual(result.translation, ['বরফের সন্ধান', 'গ্রহের ছবি', 'var x = 5']);
   assert.equal(result.body[0]?.type === 'heading' && result.body[0].content[0]?.href, src);
+});
+
+test('repairs an invalid headline separately without translating the article again', async () => {
+  const requests: string[] = [];
+  const lead = 'গবেষকেরা গ্রহটির পৃষ্ঠে বরফের উপস্থিতির প্রমাণ পেয়েছেন।';
+  const ai = createWorkersAI(env, async (_url, options) => {
+    const { response_format, messages } = JSON.parse(String(options?.body));
+    const operation = response_format.json_schema.name;
+    requests.push(operation);
+    if (operation === 'headline') {
+      assert.equal(JSON.parse(messages[1].content).lead, lead);
+      return success({ title: headline });
+    }
+    return success({ title: 'গ্রহে বরফ', texts: [{ id: 0, text: lead }] });
+  });
+  const result = await ai.translateArticle('Ice on planet', [
+    { type: 'paragraph', content: [{ text: 'Researchers found evidence of ice on the surface of the planet.', marks: [] }] },
+  ], signal);
+  assert.deepEqual(requests, ['translation', 'headline']);
+  assert.equal(result.title, headline);
+  assert.deepEqual(result.translation, [lead]);
 });
