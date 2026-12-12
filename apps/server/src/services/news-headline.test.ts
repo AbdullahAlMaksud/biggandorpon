@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { articlePreviewSchema, newsHeadlineSchema } from '@ai-news/shared';
+import { articlePreviewSchema, newsHeadlineSchema } from '@dorpon/shared';
 
 test('requires 10–20 words in generated headlines, including Bengali whitespace', () => {
   const words = Array<string>(21).fill('বিজ্ঞান');

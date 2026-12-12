@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, X } from 'lucide-react';
-import { pipelineJobSchema, pipelineRefreshSchema, type PipelineJob, type PipelineRefresh } from '@ai-news/shared';
+import { pipelineJobSchema, pipelineRefreshSchema, type PipelineJob, type PipelineRefresh } from '@dorpon/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';

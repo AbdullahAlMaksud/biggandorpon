@@ -1,4 +1,4 @@
-import { webUrlSchema, newsSources, approvedNewsSource } from '@ai-news/shared';
+import { webUrlSchema, newsSources, approvedNewsSource } from '@dorpon/shared';
 import { load } from 'cheerio';
 import Parser from 'rss-parser';
 import { SourceModel } from '../models/source.model.js';

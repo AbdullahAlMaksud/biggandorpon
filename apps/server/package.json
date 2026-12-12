@@ -1,5 +1,5 @@
 {
-  "name": "@ai-news/server",
+  "name": "@dorpon/server",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -14,7 +14,7 @@
     "pipeline:run": "node --env-file-if-exists=.env scripts/run-pipeline.mjs"
   },
   "dependencies": {
-    "@ai-news/shared": "workspace:*",
+    "@dorpon/shared": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.26.0",
     "cheerio": "^1.1.2",

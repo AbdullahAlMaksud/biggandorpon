@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const readerSettingsSchema = z.object({
-  font: z.enum(['purno', 'bornomala', 'noto', 'hind', 'inter', 'newsreader', 'playfair', 'mono']),
+  font: z.enum(['noto', 'bornomala']).catch('noto'),
   fontSize: z.number().int().min(18).max(30),
   width: z.enum(['compact', 'comfortable', 'wide']),
   align: z.enum(['left', 'justify', 'center']),
@@ -11,8 +11,8 @@ export const readerSettingsSchema = z.object({
   theme: z.enum(['light', 'dark', 'sepia', 'slate', 'forest', 'rose', 'solarized', 'lavender', 'system']),
 });
 export type ReaderSettings = z.infer<typeof readerSettingsSchema>;
-export const settingsStorageKey = 'biggandorpon-reader-settings-v2';
-export const legacySettingsStorageKey = 'biggandorpon-reader-settings-v1';
+export const settingsStorageKey = 'dorpon-reader-settings';
+export const legacySettingsStorageKey = 'biggandorpon-reader-settings-v2';
 export const defaultReaderSettings: ReaderSettings = {
   font: 'noto',
   fontSize: 20,
@@ -23,16 +23,6 @@ export const defaultReaderSettings: ReaderSettings = {
   paragraphSpacing: 20,
   theme: 'light',
 };
-export const readerFonts = [
-  { value: 'purno', label: 'পূর্ণ', family: 'var(--font-purno), serif' },
-  { value: 'bornomala', label: 'বর্ণমালা ভিনটেজ', family: 'var(--font-bornomala), var(--font-editorial), serif' },
-  { value: 'noto', label: 'নোটো সেরিফ বাংলা', family: 'var(--font-editorial), serif' },
-  { value: 'hind', label: 'হিন্দ শিলিগুড়ি', family: 'var(--font-bangla), sans-serif' },
-  { value: 'inter', label: 'Inter + নোটো সেরিফ', family: 'var(--font-inter), var(--font-editorial), serif' },
-  { value: 'newsreader', label: 'Newsreader + নোটো সেরিফ', family: 'var(--font-newsreader), var(--font-editorial), serif' },
-  { value: 'playfair', label: 'Playfair Display + নোটো সেরিফ', family: 'var(--font-playfair), var(--font-editorial), serif' },
-  { value: 'mono', label: 'JetBrains Mono + নোটো সেরিফ', family: 'var(--font-jetbrains), var(--font-editorial), monospace' },
-] as const;
 
 const pageWidths = {
   compact: { reader: '44rem', site: '64rem' },
@@ -43,7 +33,8 @@ const pageWidths = {
 export function readerStyle(settings: ReaderSettings): Record<`--${string}`, string> {
   const widths = pageWidths[settings.width];
   return {
-    '--reader-font-family': readerFonts.find(({ value }) => value === settings.font)!.family,
+    '--reader-font-family': settings.font === 'bornomala'
+      ? 'var(--font-bornomala), var(--font-noto), serif' : 'var(--font-noto), serif',
     '--reader-font-size': `${settings.fontSize}px`,
     '--reader-line-height': String(settings.lineHeight),
     '--reader-paragraph-gap': `${settings.paragraphSpacing}px`,

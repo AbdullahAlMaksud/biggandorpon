@@ -1,4 +1,4 @@
-import { articleIdSchema, newsQuerySchema } from '@ai-news/shared';
+import { articleIdSchema, newsQuerySchema } from '@dorpon/shared';
 import { Hono } from 'hono';
 import { AppError } from '../middleware/error.middleware.js';
 import { findArticle, listNews } from '../services/news.service.js';
@@ -6,13 +6,13 @@ import { findArticle, listNews } from '../services/news.service.js';
 export const newsRoutes = new Hono();
 
 newsRoutes.get('/', async (context) => {
-  const { category, limit, page } = context.req.query();
+  const { category, limit, page, sort, q } = context.req.query();
   const query = newsQuerySchema.safeParse({
-    category,
+    category, sort, q,
     limit: limit === undefined ? undefined : Number(limit),
     page: page === undefined ? undefined : Number(page),
   });
-  if (!query.success) throw new AppError(400, 'INVALID_QUERY', 'Invalid category, limit, or page');
+  if (!query.success) throw new AppError(400, 'INVALID_QUERY', 'Invalid news query');
 
   const news = await listNews(query.data);
   context.header('Cache-Control', 'no-store');

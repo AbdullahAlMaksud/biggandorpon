@@ -1,8 +1,8 @@
 import { load } from 'cheerio';
 import type { Cheerio } from 'cheerio';
 import type { AnyNode, Element } from 'domhandler';
-import { articleBodySchema, articlePlainText, coverImageSchema, webUrlSchema } from '@ai-news/shared';
-import type { ArticleBlock, ArticleList, InlineText } from '@ai-news/shared';
+import { articleBodySchema, articlePlainText, coverImageSchema, webUrlSchema } from '@dorpon/shared';
+import type { ArticleBlock, ArticleList, InlineText } from '@dorpon/shared';
 import { articleCalloutSelector, removeArticleJunk } from './article-cleanup.service.js';
 
 export function extractArticleBody(html: string, articleUrl: string): ArticleBlock[] {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { articlePlainText, articleTextSegments } from '@ai-news/shared';
+import { parseArticlePage } from './article-content.service.js';
+import { articlePlainText, articleTextSegments } from '@dorpon/shared';
 import { extractArticleBody } from './article-body.service.js';
 
 const reporting = 'Researchers measured the signal carefully and reported the uncertainty. '.repeat(25);
@@ -90,4 +91,17 @@ test('preserves fact boxes as callouts while excluding video carousels and ads',
   const text = articlePlainText(body).join(' ');
   for (const unwanted of ['Latest Videos', 'Live Science', 'Watch full', 'Sponsored video', 'Advertisement']) assert.equal(text.includes(unwanted), false);
   assert.ok(text.includes('video recording of the experiment'));
+});
+
+
+test('uses full publisher text when the rich article stops early', () => {
+  const full = reporting + reporting + 'The final sentence.';
+  const html = '<article><p>' + reporting + '</p></article><script type="application/ld+json">' +
+    JSON.stringify({ articleBody: full }) + '</script>';
+  assert.deepEqual(articlePlainText(parseArticlePage(html, articleUrl).body), [full]);
+});
+
+test('removes escaped iframe markup before translation', () => {
+  const html = '<article><p>' + reporting + '</p><p>&lt;iframe src="abc"&gt;&lt;/iframe&gt;</p></article>';
+  assert.equal(articlePlainText(parseArticlePage(html, articleUrl).body).length, 1);
 });

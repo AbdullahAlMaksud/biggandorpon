@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { articleIdSchema } from '@ai-news/shared';
+import { categories, articleIdSchema, looksUntranslated } from '@dorpon/shared';
 import { fetchArticle } from '@/lib/api-client';
 import { banglaNumber, formatNewsDate } from '@/lib/news-format';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { SaveButton } from '@/components/saved-stories';
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CoverGallery } from '@/components/cover-gallery';
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url, languages: { 'bn-BD': url } },
     openGraph: {
       type: 'article', locale: 'bn_BD', siteName, title: article.title, description,
-      url, publishedTime: article.publishedDate, modifiedTime: article.modifiedDate ?? article.publishedDate, section: 'বিজ্ঞান', images,
+      url, publishedTime: article.publishedDate, modifiedTime: article.modifiedDate ?? article.publishedDate, section: categories[article.category], images,
     },
     twitter: { card: 'summary_large_image', title: article.title, description, images },
   };
@@ -48,20 +48,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ArticlePage({ params }: Props) {
   const article = await loadArticle((await params).id);
   return (
-    <main id="main" className="site-container article-reader reading-content pb-20 pt-8 sm:pt-12">
+    <main id="main" className="site-container article-reader pb-20 pt-8 sm:pt-12">
       <ReadingProgress />
       <JsonLd data={{
         '@context': 'https://schema.org',
         '@graph': [
           {
             '@type': 'NewsArticle', '@id': siteHref('/article/' + article.id + '#article'),
-            headline: article.title, description: articleDescription(article), inLanguage: 'bn-BD', articleSection: 'বিজ্ঞান',
+            headline: article.title, description: articleDescription(article), inLanguage: 'bn-BD', articleSection: categories[article.category],
             url: siteHref('/article/' + article.id), mainEntityOfPage: siteHref('/article/' + article.id),
             datePublished: article.publishedDate, isAccessibleForFree: true,
             dateModified: article.modifiedDate ?? article.publishedDate,
             image: article.coverImages.length > 0 ? article.coverImages.map(({ src }) => src) : [siteHref(socialImage.url)],
             publisher: { '@type': 'Organization', name: siteName, url: siteHref('/'), logo: { '@type': 'ImageObject', url: siteHref('/brand/logo-mark.png'), width: 512, height: 512 } },
-            creditText: 'এই প্রতিবেদনটি AI-এর সহায়তায় বাংলায় অনূদিত। মূল প্রতিবেদনের সূত্র নিচে দেওয়া আছে।',
+            creditText: 'এই প্রতিবেদনটি কৃত্রিম বুদ্ধিমত্তার সহায়তায় বাংলায় অনূদিত। মূল প্রতিবেদনের সূত্র নিচে দেওয়া আছে।',
             translator: { '@type': 'Organization', name: siteName, url: siteHref('/') },
             citation: article.originalSources.map(({ url }) => url),
             ...(article.translatedSource ? {
@@ -77,25 +77,27 @@ export default async function ArticlePage({ params }: Props) {
           },
         ],
       }} />
-      <Button asChild variant="outline" className="mb-8"><Link href="/">সব খবর</Link></Button>
       <article>
         <header>
-          <div className="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <div className="story-meta">
+            <Link className="section-tag" href={'/?category=' + article.category}>{categories[article.category]}</Link>
             <time dateTime={article.publishedDate}>{formatNewsDate(article.publishedDate)}</time>
-            {article.sourceCount > 1 && <Badge variant="outline" className="font-normal text-sm">{banglaNumber.format(article.sourceCount)}টি সংবাদমাধ্যম</Badge>}
+            <span>{banglaNumber.format(article.sourceCount)}টি সংবাদসূত্র</span>
+            <SaveButton id={article.id} title={article.title} />
           </div>
-          <h1 className="font-editorial text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{article.title}</h1>
+          <h1 className="mt-3 text-[2rem] font-bold leading-snug sm:text-[2.75rem]">{article.title}</h1>
         </header>
         {article.coverImages.length > 0 && (
           <div className="mt-8">
-            <CoverGallery images={article.coverImages} title={article.title} sourceName={article.translatedSource?.name} />
+            <CoverGallery priority images={article.coverImages} title={article.title} sourceName={article.translatedSource?.name} />
           </div>
         )}
         <Alert role="note" aria-label="অনুবাদ সম্পর্কে" className="mt-8 border-l-2 border-l-input bg-muted">
           <AlertDescription className="text-base leading-relaxed text-muted-foreground">
             {article.translation.length > 0
-              ? 'এই প্রতিবেদনটি কৃত্রিম বুদ্ধিমত্তা (AI) দিয়ে বাংলায় অনুবাদ করা হয়েছে। অনুবাদে ভুল বা অর্থগত অসংগতি থাকতে পারে।'
-              : 'এই লেখাটি কৃত্রিম বুদ্ধিমত্তা (AI) দিয়ে তৈরি বাংলা সারাংশ।'}
+              ? 'এই প্রতিবেদনটি কৃত্রিম বুদ্ধিমত্তার সহায়তায় বাংলায় অনুবাদ করা হয়েছে। অনুবাদে ভুল বা অর্থগত অসংগতি থাকতে পারে।'
+              : 'এই লেখাটি কৃত্রিম বুদ্ধিমত্তার সহায়তায় তৈরি বাংলা সারাংশ।'}
+            {article.translation.some(looksUntranslated) && ' এই প্রতিবেদনের কিছু অংশ ইংরেজিতে রয়ে গেছে।'}
             {article.translatedSource && (
               <a className="text-link ml-1 text-foreground" href={article.translatedSource.url}>
                 মূল প্রতিবেদন পড়ুন

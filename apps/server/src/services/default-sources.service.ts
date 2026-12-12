@@ -1,4 +1,4 @@
-import { newsSources } from '@ai-news/shared';
+import { newsSources } from '@dorpon/shared';
 import { SourceModel } from '../models/source.model.js';
 
 export async function seedDefaultSources() {

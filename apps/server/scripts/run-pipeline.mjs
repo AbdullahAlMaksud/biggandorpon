@@ -1,5 +1,5 @@
 import {setTimeout as wait} from 'node:timers/promises';
-import {pipelineJobSchema} from '@ai-news/shared';
+import {pipelineJobSchema} from '@dorpon/shared';
 const secret=process.env.API_SECRET;
 const endpoint='http://127.0.0.1:'+ (process.env.PORT??'4000')+'/api/v1/pipeline';
 async function request(path,method='GET'){

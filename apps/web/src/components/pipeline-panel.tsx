@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { pipelineJobSchema, articlePreviewSchema } from '@ai-news/shared';
-import type { PipelineJob, ArticlePreview, PipelineMode } from '@ai-news/shared';
+import { pipelineJobSchema, articlePreviewSchema } from '@dorpon/shared';
+import type { PipelineJob, ArticlePreview, PipelineMode } from '@dorpon/shared';
 import { banglaNumber } from '@/lib/news-format';
 import { Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const steps = [
   { key: 'scraping', label: 'খবর সংগ্রহ' },
-  { key: 'filtering', label: 'বিজ্ঞানের খবর বাছাই' },
+  { key: 'filtering', label: 'খবর বাছাই' },
   { key: 'grouping', label: 'একই ঘটনার খবর মেলানো' },
   { key: 'translating', label: 'পূর্ণ বাংলা অনুবাদ' },
 ];
@@ -107,7 +107,7 @@ export function PipelinePanel({ onArticleOpen }: { onArticleOpen?: () => void })
           <Button type="button" onClick={() => void start()}
             disabled={busy || running || remaining > 0} className="h-11 shrink-0 border border-foreground px-5 text-base">
             {(busy || running) && <Loader2 className="animate-spin" aria-hidden="true" />}
-            {busy ? 'শুরু হচ্ছে…' : running ? 'খবর তৈরি হচ্ছে…' : 'AI দিয়ে খবর আনুন'}
+            {busy ? 'শুরু হচ্ছে…' : running ? 'খবর তৈরি হচ্ছে…' : 'সংগ্রহ ও অনুবাদ শুরু করুন'}
           </Button>
         </div>
 
@@ -150,11 +150,11 @@ export function PipelinePanel({ onArticleOpen }: { onArticleOpen?: () => void })
             {fallbackAvailable && (
               <Alert role="note" className="mt-4">
                 <AlertDescription className="text-base leading-relaxed text-muted-foreground">
-                  একাধিক পোর্টাল ও ২৪ ঘণ্টার শর্ত বাদ দিয়ে প্রতি পোর্টালের সর্বশেষ একটি করে বিজ্ঞানের পোস্ট নিতে পারেন।
+                  একাধিক পোর্টাল ও ২৪ ঘণ্টার শর্ত বাদ দিয়ে প্রতি পোর্টালের সর্বশেষ একটি করে প্রতিবেদন নিতে পারেন।
                 </AlertDescription>
                 <Button type="button" variant="outline" disabled={busy || running} onClick={() => void start('latest')}
                   className="mt-4 h-auto min-h-11 whitespace-normal py-2 text-base">
-                  {busy ? 'শুরু হচ্ছে…' : '৬ পোর্টালের সর্বশেষ ৬টি পোস্ট নিন'}
+                  {busy ? 'শুরু হচ্ছে…' : 'প্রতি পোর্টাল থেকে সর্বশেষ খবর নিন'}
                 </Button>
               </Alert>
             )}

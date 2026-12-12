@@ -3,7 +3,8 @@ import path from 'node:path';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  transpilePackages: ['@ai-news/shared'],
+  devIndicators: false,
+  transpilePackages: ['@dorpon/shared'],
   outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
   turbopack: { root: path.resolve(process.cwd(), '../..') },
 };

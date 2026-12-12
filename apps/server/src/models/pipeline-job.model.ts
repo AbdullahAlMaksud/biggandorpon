@@ -1,5 +1,5 @@
 import { Schema, model } from 'mongoose';
-import { pipelineStageSchema } from '@ai-news/shared';
+import { pipelineStageSchema } from '@dorpon/shared';
 
 const schema = new Schema({
   _id: { type: String, required: true },

@@ -3,6 +3,9 @@ import type { CheerioAPI } from 'cheerio';
 export const articleCalloutSelector = '.boxout, .factbox, .fact-box, .infobox, .quick-facts, .key-points, .story-highlights, [role="note"]';
 
 export function removeArticleJunk(document: CheerioAPI) {
+  document('p, div').contents().each((_, node) => {
+    if (node.type === 'text' && /^\s*<iframe\b[^>]*><\/iframe>\s*$/i.test(node.data)) document(node).remove();
+  });
   document([
     'video', 'audio', 'iframe', 'object', 'embed', '.video', '.video-player', '.video-container', '.article-video',
     '.jwplayer', '[data-jwp-carousel]', '[data-component-name*="JwPlayer"]', '[data-component-name*="Video"]',

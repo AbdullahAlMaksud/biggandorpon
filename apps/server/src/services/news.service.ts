@@ -1,5 +1,5 @@
-import { articlePreviewSchema, articleSchema, newsListSchema, newsSources, approvedNewsSource } from '@ai-news/shared';
-import type { NewsQuery, OriginalSource, CoverImage, ArticleBlock } from '@ai-news/shared';
+import { activeCategories, articlePreviewSchema, articleSchema, newsListSchema, newsSources, approvedNewsSource } from '@dorpon/shared';
+import type { NewsQuery, OriginalSource, CoverImage, ArticleBlock } from '@dorpon/shared';
 import { ArticleModel } from '../models/article.model.js';
 import { AppError } from '../middleware/error.middleware.js';
 
@@ -40,14 +40,14 @@ function toPreview(article: NewsRow) {
   });
 }
 
-async function rankedRows({ category, limit, page }: NewsQuery) {
+async function rankedRows({ category, limit, page, q, sort }: NewsQuery) {
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
   // Current coverage leads the feed. Older coverage remains available in the archive.
   const filter = {
-    category: 'science',
+    category: { $in: activeCategories.filter((key) => !category || key === category) },
     'translation.0': { $exists: true },
     'translatedSource.url': { $regex: approvedArticlePattern, $options: 'i' },
-    ...(category && category !== 'science' ? { _id: { $exists: false } } : {}),
+    ...(q ? { $expr: { $gte: [{ $indexOfCP: ['$title', { $literal: q }] }, 0] } } : {}),
   };
   return ArticleModel.aggregate<NewsRow>([
     { $match: filter },
@@ -64,7 +64,7 @@ async function rankedRows({ category, limit, page }: NewsQuery) {
     } }, []] } } } },
     { $match: { $or: [{ sourceCount: { $gte: 2 } }, { selectionMode: 'latest', sourceCount: { $gte: 1 } }] } },
     { $addFields: { current: { $gte: ['$publishedDate', cutoff] } } },
-    { $sort: { current: -1, sourceCount: -1, publishedDate: -1, _id: -1 } },
+    { $sort: sort === 'latest' ? { publishedDate: -1, _id: -1 } : { current: -1, sourceCount: -1, publishedDate: -1, _id: -1 } },
     { $skip: (page - 1) * limit },
     { $limit: limit + 1 },
     { $project: { title: 1, summary: 1, category: 1, sourceCount: 1, publishedDate: 1, updatedAt: 1, originalSources: 1, translation: 1, translatedSource: 1, coverImages: 1, body: 1 } },
@@ -92,7 +92,7 @@ export async function getTrendingNews(category: NewsQuery['category'], limit: nu
 
 export async function findArticle(id: string) {
   const article = await ArticleModel.findById(id).lean();
-  if (!article || article.category !== 'science' || !approvedNewsSource(article.translatedSource?.url ?? '')) {
+  if (!article || !activeCategories.includes(article.category) || !approvedNewsSource(article.translatedSource?.url ?? '')) {
     throw new AppError(404, 'ARTICLE_NOT_FOUND', 'Article not found');
   }
   const originalSources = article.originalSources.filter(({ url }) => approvedNewsSource(url));

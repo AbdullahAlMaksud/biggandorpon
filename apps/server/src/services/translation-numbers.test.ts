@@ -25,3 +25,7 @@ test('allows natural Bangla reordering across adjacent markup segments', () => {
   const translated = ['১৯৬৭ সালে এই ', 'গোত্রের আনুষ্ঠানিক স্বীকৃতি মেলে।'];
   assert.doesNotThrow(() => assertTranslationNumbers(source.join(' '), translated.join(' ')));
 });
+
+test('rejects invented numbers', () => {
+  assert.throws(() => assertTranslationNumbers('2008', '২০০৮ ও ২০০৯'), /added/);
+});

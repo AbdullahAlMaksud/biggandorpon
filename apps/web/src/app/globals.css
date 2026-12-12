@@ -4,8 +4,9 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 16%;
+    --background: 45 38% 98%;
+    --red: #b5231d;
+    --foreground: 45 9% 9%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 16%;
     --primary: 0 0% 16%;
@@ -18,7 +19,7 @@
     --accent-foreground: 0 0% 16%;
     --destructive: 0 57% 38%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 88%;
+    --border: 42 10% 80%;
     --input: 0 0% 72%;
     --ring: 0 0% 35%;
     color-scheme: light;
@@ -42,6 +43,7 @@
     --border: 0 0% 28%;
     --input: 0 0% 32%;
     --ring: 0 0% 88%;
+    --red: #ff857a;
     color-scheme: dark;
   }
 
@@ -72,6 +74,7 @@
     --accent: 215 25% 24%; --accent-foreground: 214 25% 96%;
     --destructive: 12 55% 72%; --destructive-foreground: 215 32% 12%;
     --border: 215 20% 32%; --input: 215 20% 38%; --ring: 214 25% 86%;
+    --red: #ff857a;
     color-scheme: dark;
   }
   :root[data-theme="forest"] {
@@ -120,9 +123,11 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: var(--reader-font-family);
+    font-family: var(--font-noto), serif;
     overflow-wrap: anywhere;
   }
+
+  code, kbd, pre, samp { font-family: inherit; }
 
   [id] { scroll-margin-top: 6rem; }
 
@@ -141,12 +146,14 @@
     max-width: var(--site-width);
   }
 
-  body:has(.article-reader) .site-container {
+  .site-container.article-reader {
     @apply lg:px-8;
     max-width: var(--reader-width);
   }
 
-  .reading-content h1 { font-family: var(--reader-font-family); }
+  .article-reader h1, .article-body, .reader-preview, .story :is(h1, h2, h3, p) {
+    font-family: var(--reader-font-family);
+  }
 
   .text-link,
   .article-body a {
@@ -164,7 +171,6 @@
     font-size: var(--reader-font-size);
     line-height: var(--reader-line-height);
     text-align: var(--reader-align);
-    font-family: var(--reader-font-family);
   }
 
   .article-body > * + * {
@@ -183,7 +189,6 @@
   .article-body h5,
   .article-body h6 {
     @apply mb-4 mt-10 font-semibold leading-snug;
-    font-family: var(--reader-font-family);
   }
 
   .article-body h2 { @apply text-3xl; }
@@ -204,7 +209,7 @@
   .article-body li ul,
   .article-body li ol { @apply mt-2; }
   .article-body q { quotes: "“" "”" "‘" "’"; }
-  .article-body code { @apply bg-muted px-1 font-mono text-base; }
+  .article-body code { @apply bg-muted px-1 text-base; }
   .article-body pre { @apply overflow-x-auto border bg-muted p-5 leading-relaxed; }
   .article-body pre code { @apply whitespace-pre bg-transparent p-0; }
   .article-body table { @apply w-full border-collapse text-base; }

@@ -1,5 +1,5 @@
-import { sourceSchema, newsSources } from '@ai-news/shared';
-import type { SourceInput } from '@ai-news/shared';
+import { sourceSchema, newsSources } from '@dorpon/shared';
+import type { SourceInput } from '@dorpon/shared';
 import { SourceModel } from '../models/source.model.js';
 import { AppError, isDuplicateKey } from '../middleware/error.middleware.js';
 import { normalizeFeedUrl } from './feed-http.js';
@@ -13,7 +13,7 @@ export async function addSource(input: SourceInput) {
   }
 
   const approved = newsSources.find((source) => source.url === url);
-  if (!approved) throw new AppError(400, 'SOURCE_NOT_ALLOWED', 'Only the six approved science feeds can be registered.');
+  if (!approved) throw new AppError(400, 'SOURCE_NOT_ALLOWED', 'Only approved feeds can be registered.');
   try {
     const source = await SourceModel.create({ name: approved.name, url, isActive: true });
     return sourceSchema.parse({ id: source.id, name: source.name, url: source.url, isActive: source.isActive });

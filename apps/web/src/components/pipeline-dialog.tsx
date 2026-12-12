@@ -5,7 +5,16 @@ import { PipelinePanel } from '@/components/pipeline-panel';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
-export function PipelineDialog() {
+export function PipelineDialog({ canCollect }: { canCollect: boolean }) {
+  if (!canCollect) return (
+    <Button asChild className="ml-1 h-10 px-2 text-sm font-medium sm:px-4 sm:text-base">
+      <a href="/?sort=latest" title="সর্বশেষ প্রকাশিত খবর দেখুন">নতুন খবর</a>
+    </Button>
+  );
+  return <CollectionDialog />;
+}
+
+function CollectionDialog() {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -15,12 +24,11 @@ export function PipelineDialog() {
       <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-y-auto p-0" data-lenis-prevent>
         <DialogHeader className="border-b p-5 pr-12 text-left sm:px-6">
           <DialogTitle className="text-xl">নতুন খবর আনতে চান?</DialogTitle>
-          <DialogDescription className="text-base">ফ্রি হোস্টিংয়ে কীভাবে খবর আনবেন, দেখুন।</DialogDescription>
+          <DialogDescription className="text-base">অনুমোদিত সংবাদমাধ্যম থেকে প্রতিবেদন সংগ্রহ ও বাংলায় অনুবাদ করুন।</DialogDescription>
         </DialogHeader>
-        <div className="space-y-2 bg-muted px-5 py-4 text-base leading-relaxed sm:px-6">
-          <p>সাইটটি ফ্রি হোস্টিংয়ে চলছে। ভিজিট করলে সার্ভার জাগবে; গত ২৪ ঘণ্টায় সফল রান না থাকলে খবর সংগ্রহ ও অনুবাদ শুরু হবে। কেউ সাইটে না এলে ঘড়ি ধরে প্রতিদিন রান হওয়ার নিশ্চয়তা নেই। আগে সেভ হওয়া খবরগুলো পড়তে পারবেন।</p>
-          <p>এখনই নতুন রান চাইলে নিচের বাটনে চাপুন। সার্ভার জাগতে প্রায় এক মিনিট লাগতে পারে; অনুবাদ প্রস্তুত হতে আরও সময় লাগে। অগ্রগতি এখানেই দেখা যাবে। মোডাল বন্ধ করলেও শুরু করা রান চলতে থাকবে।</p>
-        </div>
+        <p className="bg-muted px-5 py-4 text-base leading-relaxed sm:px-6">
+          গত ২৪ ঘণ্টায় খবর সংগ্রহ না হলে প্রথম ভিজিটেই কাজ শুরু হয়। নতুন খবর আনতে কয়েক মিনিট লাগতে পারে। এই উইন্ডো বন্ধ করলেও কাজ চলবে।
+        </p>
         {open && <PipelinePanel onArticleOpen={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>

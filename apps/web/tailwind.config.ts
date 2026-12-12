@@ -4,10 +4,6 @@ export default {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      fontFamily: {
-        editorial: ['var(--reader-font-family)'],
-        mono: ['var(--font-jetbrains)', 'var(--font-editorial)', 'monospace'],
-      },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',

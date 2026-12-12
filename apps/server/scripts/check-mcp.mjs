@@ -3,7 +3,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import assert from 'node:assert/strict';
 
 const base = new URL(process.argv[2] ?? 'http://localhost:4000');
-const client = new Client({ name: 'ai-news-mcp-check', version: '1.0.0' });
+const client = new Client({ name: 'dorpon-mcp-check', version: '1.0.0' });
 const transport = new StreamableHTTPClientTransport(new URL('/mcp', base));
 
 try {

@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: biggandorpon-api
+    name: dorpon-api
     runtime: node
     plan: free
-    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm exec turbo run build --filter=@ai-news/server
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm exec turbo run build --filter=./apps/server
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /health
     envVars:

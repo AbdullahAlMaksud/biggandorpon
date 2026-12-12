@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { requireApiSecret } from '../middleware/auth.middleware.js';
 import type { NewsPipeline } from '../services/ai-pipeline.service.js';
 import { z } from 'zod';
-import { pipelineRequestSchema } from '@ai-news/shared';
+import { pipelineRequestSchema } from '@dorpon/shared';
 import { AppError } from '../middleware/error.middleware.js';
 
 export function pipelineRoutes(pipeline: NewsPipeline, secret: string) {

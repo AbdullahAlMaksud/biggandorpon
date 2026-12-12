@@ -10,4 +10,5 @@ export function assertTranslationNumbers(source: string, translation: string) {
     if (index === -1) throw new Error('Translation changed or omitted a source numeral');
     remaining.splice(index, 1);
   }
+  if (remaining.length) throw new Error('Translation added a numeral');
 }

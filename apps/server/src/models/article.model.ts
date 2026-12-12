@@ -1,4 +1,4 @@
-import { categoryKeys } from '@ai-news/shared';
+import { categoryKeys } from '@dorpon/shared';
 import { Schema, model } from 'mongoose';
 
 const originalSource = new Schema({

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { CoverImage } from '@ai-news/shared';
+import type { CoverImage } from '@dorpon/shared';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { banglaNumber } from '@/lib/news-format';
@@ -12,16 +12,16 @@ type Props = {
   compact?: boolean;
   sourceName?: string;
   hideCaption?: boolean;
-  stacked?: boolean;
+  priority?: boolean;
 };
 
-export function CoverGallery({ images, title, compact = false, sourceName, hideCaption = false, stacked = false }: Props) {
+export function CoverGallery({ images, title, compact = false, sourceName, hideCaption = false, priority = false }: Props) {
   const [selected, setSelected] = useState(0);
   const [failed, setFailed] = useState<string[]>([]);
   const available = images.filter((image) => !failed.includes(image.src));
   const image = available[selected] ?? available[0];
   if (!image) return images.length > 0
-    ? <p className={cn('flex h-full items-center justify-center border bg-muted text-center text-muted-foreground', compact && stacked ? 'p-2 text-xs sm:min-h-44 sm:p-4 sm:text-sm' : 'min-h-44 p-4 text-sm')}>ছবিটি লোড করা যায়নি।</p>
+    ? <p className={cn('flex h-full items-center justify-center border bg-muted text-center text-muted-foreground', compact ? 'p-2 text-xs' : 'min-h-44 p-4 text-sm')}>ছবিটি লোড করা যায়নি।</p>
     : null;
 
   function hideImage() {
@@ -31,14 +31,12 @@ export function CoverGallery({ images, title, compact = false, sourceName, hideC
 
   return (
     <figure className={compact ? 'h-full' : undefined}>
-      <div className={cn('overflow-hidden bg-muted', compact ? stacked ? 'h-full sm:min-h-44' : 'h-full min-h-44' : 'aspect-[16/10] border')}>
+      <div className={cn('overflow-hidden bg-muted', compact ? 'h-full' : 'aspect-[16/10] border')}>
         <img
           src={image.src} alt={compact ? '' : image.alt || title}
-          width={1200} height={750} loading="lazy" decoding="async"
+          width={1200} height={750} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async"
           referrerPolicy="no-referrer" onError={hideImage}
-          className={cn('w-full object-cover',
-            compact ? stacked ? 'h-full sm:min-h-44' : 'h-full min-h-44'
-              : 'h-full grayscale transition-[filter] duration-300 hover:grayscale-0 motion-reduce:transition-none')}
+          className="h-full w-full object-cover"
         />
       </div>
       {!compact && !hideCaption && (

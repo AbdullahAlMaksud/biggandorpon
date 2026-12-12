@@ -55,6 +55,8 @@ export const translatedParagraphsSchema = z.strictObject({
 
 export const newsQuerySchema = z.object({
   category: categorySchema.optional(),
+  sort: z.enum(['latest', 'ranked']).optional(),
+  q: z.string().trim().max(100).optional(),
   limit: z.number().int().min(1).max(50).default(24),
   page: z.number().int().min(1).max(1000).default(1),
 });

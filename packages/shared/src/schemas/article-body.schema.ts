@@ -53,7 +53,12 @@ export type ArticleBlock = z.infer<typeof articleBlockSchema>;
 export const articleBodySchema = z.array(articleBlockSchema).max(1500);
 
 export function articleTextSegments(body: ArticleBlock[]) {
-  const segments: InlineText[] = [];
+  return articleTextGroups(body).flat();
+}
+
+// Inline spans within a paragraph can change word order together in translation.
+export function articleTextGroups(body: ArticleBlock[]) {
+  const segments: InlineText[][] = [];
   function collect(block: ArticleBlock) {
     switch (block.type) {
       case 'callout':
@@ -61,22 +66,22 @@ export function articleTextSegments(body: ArticleBlock[]) {
         break;
       case 'paragraph':
       case 'heading':
-        segments.push(...block.content);
+        segments.push(block.content);
         break;
       case 'quote':
-        segments.push(...block.paragraphs.flat(), ...block.attribution);
+        segments.push(...block.paragraphs, block.attribution);
         break;
       case 'list':
         for (const item of block.items) {
-          segments.push(...item.content);
+          segments.push(item.content);
           item.children.forEach(collect);
         }
         break;
       case 'image':
-        segments.push(...block.caption);
+        segments.push(block.caption);
         break;
       case 'table':
-        segments.push(...block.caption, ...block.rows.flat().flatMap((cell) => cell.content));
+        segments.push(block.caption, ...block.rows.flat().map((cell) => cell.content));
         break;
     }
   }

@@ -1,7 +1,7 @@
 import { load } from 'cheerio';
 import { fetchPublicPage } from './feed-http.js';
-import { coverImageSchema } from '@ai-news/shared';
-import type { CoverImage } from '@ai-news/shared';
+import { articlePlainText, coverImageSchema } from '@dorpon/shared';
+import type { CoverImage } from '@dorpon/shared';
 import { extractArticleBody } from './article-body.service.js';
 import { removeArticleJunk } from './article-cleanup.service.js';
 
@@ -109,9 +109,15 @@ export async function readArticleContent(url: string, signal: AbortSignal) {
 
 export async function readArticlePage(url: string, signal: AbortSignal) {
   const { html } = await fetchPublicPage(url, signal);
+  return parseArticlePage(html, url);
+}
+
+export function parseArticlePage(html: string, url: string) {
   const paragraphs = extractArticleParagraphs(html);
   const extracted = extractArticleBody(html, url);
-  const body = extracted.length > 0 ? extracted : paragraphs.map((text) => ({
+  // Some publishers expose only an introduction in the visible article container.
+  const extractedLength = articlePlainText(extracted).join(' ').length;
+  const body = extractedLength >= paragraphs.join(' ').length * 0.85 ? extracted : paragraphs.map((text) => ({
     type: 'paragraph' as const, content: [{ text, marks: [] }],
   }));
   return { paragraphs, body, coverImages: extractArticleImages(html, url) };

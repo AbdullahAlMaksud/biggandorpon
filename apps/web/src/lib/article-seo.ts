@@ -1,4 +1,4 @@
-import type { Article } from '@ai-news/shared';
+import type { Article } from '@dorpon/shared';
 
 export function articleDescription(article: Article) {
   const paragraphs = article.body.flatMap((block) => block.type === 'paragraph'

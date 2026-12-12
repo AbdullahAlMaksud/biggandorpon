@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { pipelineRefreshSchema } from '@ai-news/shared';
+import { pipelineRefreshSchema } from '@dorpon/shared';
 import { apiUrl } from '@/lib/api-client';
 
 export const dynamic = 'force-dynamic';

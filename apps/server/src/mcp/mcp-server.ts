@@ -1,4 +1,4 @@
-import { categorySchema, newsQuerySchema, sourceInputSchema } from '@ai-news/shared';
+import { categorySchema, newsQuerySchema, sourceInputSchema } from '@dorpon/shared';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AppError } from '../middleware/error.middleware.js';
 import type { NewsPipeline } from '../services/ai-pipeline.service.js';
@@ -19,14 +19,14 @@ async function toolResult(work: () => Promise<Record<string, unknown>>) {
 }
 
 export function createMcpServer(pipeline: NewsPipeline, authorized: boolean) {
-  const server = new McpServer({ name: 'ai-news', version: '1.0.0' });
+  const server = new McpServer({ name: 'dorpon', version: '1.0.0' });
 
   function ensureAuthorized() {
     if (!authorized) throw new AppError(401, 'UNAUTHORIZED', 'A valid x-api-secret header is required');
   }
 
   server.registerTool('get_trending_news', {
-    description: 'Read ranked science news with full Bangla AI translations, the translated source, and other coverage links.',
+    description: 'Read ranked news with full Bangla AI translations, the translated source, and other coverage links.',
     inputSchema: {
       category: categorySchema.optional(),
       limit: newsQuerySchema.shape.limit,

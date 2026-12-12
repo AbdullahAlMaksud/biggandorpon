@@ -25,7 +25,7 @@ export function ReadingProgress() {
     return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); };
   }, []);
   return <>
-    <div className="pointer-events-none fixed inset-x-0 top-16 z-30 h-0.5 bg-transparent" aria-hidden="true"><div className="h-full origin-left bg-primary" style={{ transform: 'scaleX(' + progress / 100 + ')' }} /></div>
-    <div role="progressbar" aria-label="পড়ার অগ্রগতি" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="pointer-events-none fixed bottom-4 right-4 z-30 flex items-center gap-2 border bg-card px-3 py-2 text-sm text-muted-foreground"><BookOpen className="size-4" aria-hidden="true" />পড়েছেন {banglaNumber.format(progress)}%</div>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-30 h-0.5 bg-transparent" aria-hidden="true"><div className="h-full origin-left bg-[var(--red)]" style={{ transform: 'scaleX(' + progress / 100 + ')' }} /></div>
+    <div role="progressbar" aria-label="পড়ার অগ্রগতি" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="pointer-events-none fixed bottom-4 right-4 z-30 hidden lg:flex items-center gap-2 border bg-card px-3 py-2 text-sm text-muted-foreground"><BookOpen className="size-4" aria-hidden="true" />পড়েছেন {banglaNumber.format(progress)}%</div>
   </>;
 }

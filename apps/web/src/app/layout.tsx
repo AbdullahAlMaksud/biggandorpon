@@ -9,6 +9,7 @@ import { defaultReaderSettings, readerStyle, themeBootstrap } from '@/lib/reader
 import { isIndexable, siteDescription, siteName, siteTitle, siteUrl, socialImage } from '@/lib/site-config';
 import 'lenis/dist/lenis.css';
 import './globals.css';
+import './newspaper.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   title: { default: siteTitle, template: '%s | ' + siteName },
   description: siteDescription,
   publisher: siteName,
-  category: 'science',
+  category: 'news',
   formatDetection: { telephone: false },
   openGraph: {
     type: 'website', siteName, title: siteName, description: siteDescription,
@@ -24,9 +25,9 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image', title: siteName, description: siteDescription, images: [socialImage] },
   icons: {
-    shortcut: '/favicon.ico?v=7',
-    icon: [{ url: '/icon.png?v=7', sizes: '512x512', type: 'image/png' }],
-    apple: [{ url: '/brand/apple-touch-icon.png?v=7', sizes: '180x180', type: 'image/png' }],
+    shortcut: '/favicon.ico?v=8',
+    icon: [{ url: '/icon.png?v=8', sizes: '512x512', type: 'image/png' }],
+    apple: [{ url: '/brand/apple-touch-icon.png?v=8', sizes: '180x180', type: 'image/png' }],
   },
   robots: {
     index: isIndexable, follow: true,
@@ -45,8 +46,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ReaderSettingsProvider>
           <Header />
           <SmoothScroll />
-          <VisitNewsRefresh />
+          {process.env.API_SECRET && <VisitNewsRefresh />}
           {children}
+          <footer className="site-container">
+            <div className="paper-footer">
+              <a href="/" lang="en">dorpon</a>
+              <p>আন্তর্জাতিক সংবাদমাধ্যম থেকে সংগৃহীত খবরের এআই অনুবাদ</p>
+              <a href="#top">উপরে ফিরুন ↑</a>
+            </div>
+          </footer>
         </ReaderSettingsProvider>
       </body>
     </html>

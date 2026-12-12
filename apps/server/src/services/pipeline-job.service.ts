@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { pipelineJobSchema } from '@ai-news/shared';
-import type { PipelineJob, PipelineProgress, PipelineResult, PipelineMode, PipelineRequest, PipelineRefresh } from '@ai-news/shared';
+import { pipelineJobSchema } from '@dorpon/shared';
+import type { PipelineJob, PipelineProgress, PipelineResult, PipelineMode, PipelineRequest, PipelineRefresh } from '@dorpon/shared';
 import type { AppEnv } from '../config/env.js';
 import { PipelineJobModel } from '../models/pipeline-job.model.js';
 import { AppError } from '../middleware/error.middleware.js';

@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useReaderSettings } from '@/components/reader-settings-provider';
-import { readerFonts, readerThemes, type ReaderSettings } from '@/lib/reader-settings';
+import { readerThemes, type ReaderSettings } from '@/lib/reader-settings';
 import { banglaNumber } from '@/lib/news-format';
 
 function SpacingSlider({ id, label, value, min, max, step, pixels = false, onChange }: {
@@ -28,7 +28,7 @@ export function ReaderSettingsDialog() {
   const { settings, update, reset } = useReaderSettings();
   return (
     <Dialog>
-      <DialogTrigger asChild><Button variant="ghost" aria-label="পড়ার সেটিংস" className="h-10 w-9 px-0 sm:w-10"><Settings2 className="!size-5" aria-hidden="true" /></Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="ghost" aria-label="পড়ার সেটিংস" className="h-10 w-9 px-0 md:w-auto md:px-3"><Settings2 className="!size-5" aria-hidden="true" /><span className="hidden text-base md:inline">পড়ার সেটিংস</span></Button></DialogTrigger>
       <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] gap-3 overflow-y-auto p-4 sm:max-w-xl sm:gap-4 sm:p-6" data-lenis-prevent>
         <DialogHeader className="pr-7 text-left">
           <DialogTitle className="text-2xl">পড়ার সেটিংস</DialogTitle>
@@ -36,12 +36,14 @@ export function ReaderSettingsDialog() {
         </DialogHeader>
         <div className="grid gap-4 py-2 sm:gap-6">
           <div className="space-y-2">
-            <Label htmlFor="reader-font" className="text-base">ফন্ট</Label>
+            <Label htmlFor="reader-font" className="text-base">পড়ার ফন্ট</Label>
             <Select value={settings.font} onValueChange={(font) => update({ font: font as ReaderSettings['font'] })}>
-              <SelectTrigger id="reader-font" aria-label="ফন্ট" className="h-11 text-base"><SelectValue /></SelectTrigger>
-              <SelectContent data-lenis-prevent>{readerFonts.map(({ value, label, family }) => <SelectItem key={value} value={value} className="min-h-10 text-base" style={{ fontFamily: family }}>{label}</SelectItem>)}</SelectContent>
+              <SelectTrigger id="reader-font" aria-label="পড়ার ফন্ট" className="h-11 text-base"><SelectValue /></SelectTrigger>
+              <SelectContent data-lenis-prevent>
+                <SelectItem value="noto" className="min-h-10 text-base">নটো সেরিফ বাংলা</SelectItem>
+                <SelectItem value="bornomala" className="min-h-10 text-base">বর্ণমালা ভিনটেজ</SelectItem>
+              </SelectContent>
             </Select>
-            <p className="text-sm text-muted-foreground">ইংরেজি ফন্টের সঙ্গে বাংলা অক্ষরের জন্য নোটো সেরিফ বাংলা ব্যবহার হবে।</p>
           </div>
           <SpacingSlider id="reader-size" label="লেখার আকার" value={settings.fontSize} min={18} max={30} step={1} pixels onChange={(fontSize) => update({ fontSize })} />
           <div className="grid gap-3 min-[360px]:grid-cols-2 sm:gap-4">
@@ -77,7 +79,7 @@ export function ReaderSettingsDialog() {
             </div>
             <p className="mt-3 text-sm text-muted-foreground">থিম বদলাতে কীবোর্ডে <kbd className="border px-1.5 py-0.5 text-foreground">D</kbd> চাপুন।</p>
           </fieldset>
-          <div className="border bg-muted p-4" style={{ fontFamily: readerFonts.find(({ value }) => value === settings.font)!.family, fontSize: settings.fontSize, lineHeight: settings.lineHeight, textAlign: settings.align }}>
+          <div className="reader-preview border bg-muted p-4" style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight, textAlign: settings.align }}>
             <p>বিজ্ঞান আমাদের প্রশ্ন করতে শেখায়। ছোট একটি প্রশ্ন থেকেই শুরু হতে পারে নতুন আবিষ্কার।</p>
             <p style={{ marginTop: settings.paragraphSpacing, textIndent: 'var(--reader-indent)' }}>জানার এই যাত্রায় প্রতিটি প্রশ্নই গুরুত্বপূর্ণ। Science begins with curiosity.</p>
           </div>

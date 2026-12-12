@@ -1,11 +1,17 @@
-export const newsSources = [
-  { name: 'ScienceAlert', domain: 'sciencealert.com', url: 'https://www.sciencealert.com/feed' },
-  { name: 'Live Science', domain: 'livescience.com', url: 'https://www.livescience.com/feeds.xml' },
-  { name: 'BBC Science Focus', domain: 'sciencefocus.com', url: 'https://feeds.purplemanager.com/193c804a-a673-47bd-b09b-11baf4822a17/complete-rss-feed-for-science-focus' },
-  { name: 'Popular Science', domain: 'popsci.com', url: 'https://www.popsci.com/feed/' },
-  { name: 'Quanta Magazine', domain: 'quantamagazine.org', url: 'https://www.quantamagazine.org/feed/' },
-  { name: 'Phys.org', domain: 'phys.org', url: 'https://phys.org/rss-feed/' },
-] as const;
+import type { Category } from './categories.js';
+
+type Feed = { name: string; domain: string; url: string; category: Category };
+
+export const newsSources: readonly Feed[] = [
+  { category: 'science', name: 'ScienceAlert', domain: 'sciencealert.com', url: 'https://www.sciencealert.com/feed' },
+  { category: 'science', name: 'Live Science', domain: 'livescience.com', url: 'https://www.livescience.com/feeds.xml' },
+  { category: 'science', name: 'BBC Science Focus', domain: 'sciencefocus.com', url: 'https://feeds.purplemanager.com/193c804a-a673-47bd-b09b-11baf4822a17/complete-rss-feed-for-science-focus' },
+  { category: 'science', name: 'Popular Science', domain: 'popsci.com', url: 'https://www.popsci.com/feed/' },
+  { category: 'science', name: 'Quanta Magazine', domain: 'quantamagazine.org', url: 'https://www.quantamagazine.org/feed/' },
+  { category: 'science', name: 'Phys.org', domain: 'phys.org', url: 'https://phys.org/rss-feed/' },
+];
+
+export const activeCategories = [...new Set(newsSources.map(({ category }) => category))];
 
 export function approvedNewsSource(value: string) {
   try {

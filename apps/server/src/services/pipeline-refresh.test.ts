@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { Hono } from 'hono';
-import type { PipelineJob, PipelineResult } from '@ai-news/shared';
+import type { PipelineJob, PipelineResult } from '@dorpon/shared';
 import { PipelineJobModel } from '../models/pipeline-job.model.js';
 import { AppError, errorMiddleware } from '../middleware/error.middleware.js';
 import { pipelineRoutes } from '../routes/pipeline.route.js';

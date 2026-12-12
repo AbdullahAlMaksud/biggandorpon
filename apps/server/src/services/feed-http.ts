@@ -3,7 +3,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import ipaddr from 'ipaddr.js';
-import { webUrlSchema, isApprovedFetchUrl } from '@ai-news/shared';
+import { webUrlSchema, isApprovedFetchUrl } from '@dorpon/shared';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 4;
@@ -44,7 +44,7 @@ function getResponse(url: URL, address: string, signal: AbortSignal) {
         host: url.host,
         accept: 'text/html, application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.1',
         'accept-encoding': 'identity',
-        'user-agent': 'BanglaNewsReader/1.0 (RSS aggregator)',
+        'user-agent': 'Dorpon/1.0 (RSS aggregator)',
       },
     }, resolve);
     outgoing.once('error', reject);
@@ -57,7 +57,7 @@ export async function fetchPublicPage(value: string, signal: AbortSignal) {
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
 
   for (let index = 0; index <= MAX_REDIRECTS; index++) {
-    if (!isApprovedFetchUrl(url.href)) throw new Error('This publisher is outside the approved science sources');
+    if (!isApprovedFetchUrl(url.href)) throw new Error('This publisher is outside the approved news sources');
     timeout.throwIfAborted();
     const address = await resolvePublicAddress(url.hostname);
     const response = await getResponse(url, address, timeout);

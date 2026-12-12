@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { checkTranslation, type Segment } from './translation-editor.js';
 import { createWorkersAI } from './workers-ai.service.js';
 
 const env = { CLOUDFLARE_ACCOUNT_ID: '0'.repeat(32), CLOUDFLARE_API_TOKEN: 'test-token', AI_REQUEST_INTERVAL_MS: 0 };
@@ -20,7 +21,35 @@ test('sends the schema and credentials to the account-scoped Workers AI endpoint
     assert.equal(JSON.parse(payload.messages[1].content)[0].id, 0);
     return success({ ids: [0] });
   });
-  assert.deepEqual(await ai.selectScience([story], signal), [0]);
+  assert.deepEqual(await ai.selectArticles('science', [story], signal), [0]);
+});
+
+test('filters other sections without applying science criteria', async () => {
+  const ai = createWorkersAI(env, async (_url, options) => {
+    const { messages } = JSON.parse(String(options?.body));
+    assert.match(messages[0].content, /sports category/);
+    assert.doesNotMatch(messages[0].content, /science news/);
+    return success({ ids: [0] });
+  });
+  assert.deepEqual(await ai.selectArticles('sports', [story], signal), [0]);
+});
+
+test('retries untranslated prose while keeping English proper names', async () => {
+  const source = 'The researchers studied planets for several years before publishing the final results.';
+  const title = 'নতুন এক গবেষণায় দূরের গ্রহে বরফের উপস্থিতির প্রমাণ পেলেন বিজ্ঞানীরা';
+  const translated = 'গবেষকেরা চূড়ান্ত ফল প্রকাশের আগে কয়েক বছর ধরে গ্রহগুলো পর্যবেক্ষণ করেন।';
+  let calls = 0;
+  const ai = createWorkersAI(env, async (_url, options) => {
+    const { messages } = JSON.parse(String(options?.body));
+    if (++calls === 2) assert.match(messages[0].content, /Translate the English prose in segment 0/);
+    return success({ title, texts: [{ id: 0, text: calls === 1 ? source : translated }, { id: 1, text: 'NASA' }] });
+  });
+  const result = await ai.translateArticle('New results', [
+    { type: 'paragraph', content: [{ text: source, marks: [] }] },
+    { type: 'paragraph', content: [{ text: 'NASA', marks: [] }] },
+  ], signal);
+  assert.equal(calls, 2);
+  assert.deepEqual(result.translation, [translated, 'NASA']);
 });
 
 test('accepts serialized JSON groups', async () => {
@@ -34,7 +63,7 @@ test('stops immediately when Cloudflare reports exhausted daily quota', async ()
     calls++;
     return Response.json({ success: false, errors: [{ code: 3036 }] }, { status: 429 });
   });
-  await assert.rejects(ai.selectScience([story], signal), { code: 'AI_QUOTA_EXHAUSTED' });
+  await assert.rejects(ai.selectArticles('science', [story], signal), { code: 'AI_QUOTA_EXHAUSTED' });
   assert.equal(calls, 1);
 });
 
@@ -48,7 +77,7 @@ test('assembles a long translated paragraph without losing its link, headline or
     assert.equal(existingHeadline, calls++ ? title : undefined);
     assert.ok(segments[0].text.length <= 2200);
     return success({ title, texts: segments.map(({ id, text }: { id: number; text: string }) =>
-      ({ id, text: text.includes('12') ? 'তাঁরা ১২টি গ্রহ দেখেছেন।' : 'গবেষকেরা দূরত্ব মেপেছেন।' })) });
+      ({ id, text: text.replaceAll('The researchers measured the distance.', 'গবেষকেরা দূরত্ব মেপেছেন।').replace('They observed 12 planets.', 'তাঁরা ১২টি গ্রহ দেখেছেন।') })) });
   });
   const href = 'https://www.sciencealert.com/';
   const result = await ai.translateArticle('Evidence of ice', [{ type: 'paragraph', content: [
@@ -56,6 +85,51 @@ test('assembles a long translated paragraph without losing its link, headline or
   ] }], signal);
   assert.equal(calls, 2);
   assert.equal(result.title, title);
-  assert.deepEqual(result.translation, ['গবেষকেরা দূরত্ব মেপেছেন। তাঁরা ১২টি গ্রহ দেখেছেন।']);
+  assert.deepEqual(result.translation, ['গবেষকেরা দূরত্ব মেপেছেন। '.repeat(65) + 'তাঁরা ১২টি গ্রহ দেখেছেন।']);
   assert.deepEqual(result.body, [{ type: 'paragraph', content: [{ text: result.translation[0], href, marks: ['bold'] }] }]);
+});
+
+
+const headline = 'নতুন এক গবেষণায় দূরের গ্রহে বরফের উপস্থিতির প্রমাণ পেলেন বিজ্ঞানীরা';
+function paragraph(text: string, id = 0): Segment {
+  return { text, id, field: 'text', group: id, linked: false, runIndex: id };
+}
+
+test('blocks partial translations, injected output and incomplete batches', () => {
+  const chunk = [paragraph('The result is uncertain. The scientists will investigate further. '.repeat(4))];
+  for (const answer of ['More research is needed.', 'ফল অনিশ্চিত। More research is needed.', 'গবেষকেরা আরও পরীক্ষা করবেন।', '<script>ফল অনিশ্চিত</script>', '…']) {
+    assert.throws(() => checkTranslation(chunk, headline, [{ id: 0, text: answer }]));
+  }
+  assert.throws(() => checkTranslation(chunk, headline, []), /exactly once/);
+  assert.throws(() => checkTranslation(chunk, headline, [{ id: 0, text: 'ফল' }, { id: 0, text: 'ফল' }]), /exactly once/);
+});
+
+test('checks numerals per paragraph and blocks repeated link text', () => {
+  const left = paragraph('In 2020 there were');
+  const right = paragraph('10 observations.', 1);
+  const reordered = [{ id: 0, text: '১০টি পর্যবেক্ষণ' }, { id: 1, text: '২০২০ সালে করা হয়।' }];
+  assert.throws(() => checkTranslation([left, right], headline, reordered), /numerals/);
+  assert.doesNotThrow(() => checkTranslation([left, { ...right, group: 0 }], headline, reordered));
+  assert.throws(() => checkTranslation([paragraph('Space agency '), { ...paragraph('NASA', 1), group: 0, linked: true }], headline,
+    [{ id: 0, text: 'মহাকাশ সংস্থা নাসা' }, { id: 1, text: 'নাসা' }]), /repeat/);
+});
+
+test('translates image text once, leaving code and links untouched', async () => {
+  const src = 'https://example.org/photo.jpg';
+  const alt = 'Ice on the surface';
+  const ai = createWorkersAI(env, async (_url, options) => {
+    const { messages } = JSON.parse(String(options?.body));
+    const { segments } = JSON.parse(messages[1].content);
+    assert.deepEqual(segments.map((s: Segment) => s.field), ['text', 'text', 'alt', 'credit']);
+    return success({ title: headline, texts: ['বরফের সন্ধান', 'গ্রহের ছবি', 'পৃষ্ঠে বরফ', 'ছবি NASA'].map((text, id) => ({ text, id })) });
+  });
+  const result = await ai.translateArticle('Ice', [
+    { type: 'heading', level: 2, content: [{ text: 'Finding ice', marks: [], href: src }] },
+    { type: 'image', src, alt, caption: [{ text: 'Image of planet', marks: [] }] },
+    { type: 'code', text: 'var x = 5' },
+  ], signal, [{ src, alt, credit: 'Image by NASA' }]);
+  assert.deepEqual(result.coverImages, [{ src, alt: 'পৃষ্ঠে বরফ', credit: 'ছবি NASA' }]);
+  assert.equal(result.body[1]?.type === 'image' && result.body[1].alt, 'পৃষ্ঠে বরফ');
+  assert.deepEqual(result.translation, ['বরফের সন্ধান', 'গ্রহের ছবি', 'var x = 5']);
+  assert.equal(result.body[0]?.type === 'heading' && result.body[0].content[0]?.href, src);
 });

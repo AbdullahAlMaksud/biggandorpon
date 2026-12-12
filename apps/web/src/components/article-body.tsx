@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import type { ArticleBlock, InlineText } from '@ai-news/shared';
+import type { ArticleBlock, InlineText } from '@dorpon/shared';
 import { CoverGallery } from '@/components/cover-gallery';
 
 function InlineContent({ content }: { content: InlineText[] }) {

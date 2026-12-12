@@ -1,15 +1,16 @@
 {
-  "name": "ai-news-monorepo",
+  "name": "dorpon",
   "private": true,
   "version": "1.0.0",
   "packageManager": "pnpm@10.34.9",
   "engines": { "node": "^22.12.0 || ^24.0.0" },
   "scripts": {
-    "dev": "pnpm --filter @ai-news/shared build && turbo run dev --parallel",
+    "dev:reader": "pnpm --filter @dorpon/shared build && pnpm --filter @dorpon/web dev",
+    "dev": "pnpm --filter @dorpon/shared build && turbo run dev --parallel",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "pipeline:run": "pnpm --filter @ai-news/server pipeline:run",
-    "seed": "pnpm --filter @ai-news/shared build && pnpm --filter @ai-news/server seed"
+    "pipeline:run": "pnpm --filter @dorpon/server pipeline:run",
+    "seed": "pnpm --filter @dorpon/shared build && pnpm --filter @dorpon/server seed"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

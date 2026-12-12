@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiUrl } from '@/lib/api-client';
 import { fetchArticle } from '@/lib/api-client';
-import { pipelineJobSchema, pipelineRequestSchema, articlePreviewSchema } from '@ai-news/shared';
+import { pipelineJobSchema, pipelineRequestSchema, articlePreviewSchema } from '@dorpon/shared';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
