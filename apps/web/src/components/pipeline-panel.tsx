@@ -78,7 +78,7 @@ export function PipelinePanel({ onArticleOpen }: { onArticleOpen?: () => void })
         body: JSON.stringify({ mode, ...(mode === 'latest' && job ? { parentJobId: job.id } : {}) }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message ?? 'রান শুরু করা যায়নি।');
+      if (!response.ok) throw new Error(data.error?.message ?? 'খবর সংগ্রহ শুরু করা যায়নি।');
       const next = pipelineJobSchema.parse(data);
       saved.current = 0;
       setJob(next);
@@ -114,7 +114,7 @@ export function PipelinePanel({ onArticleOpen }: { onArticleOpen?: () => void })
         {job && (
           <div className="mt-5">
             <Separator className="mb-5" />
-            <ol aria-label="রানের ধাপ" className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
+            <ol aria-label="খবর সংগ্রহের ধাপ" className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
               {displayedSteps.map((step, index) => {
                 const complete = (job.stage === 'completed' && (step.key !== 'translating' || job.total > 0)) || (activeStep > index);
                 const current = step.key === job.stage;
@@ -140,11 +140,12 @@ export function PipelinePanel({ onArticleOpen }: { onArticleOpen?: () => void })
                     (job.saved < 4 ? ' কিছু প্রতিবেদনের পূর্ণ লেখা সংগ্রহ বা অনুবাদ করা যায়নি।' : ' নিচের তালিকায় পড়ুন।')
               )}
               {job.stage === 'completed' && job.mode === 'latest' && (
-                banglaNumber.format(job.saved) + 'টি সর্বশেষ পোস্ট পড়ার জন্য প্রস্তুত।' +
-                (job.saved < 6 ? ' ছয়টি পোর্টালের সবগুলো থেকে সম্পূর্ণ পোস্ট প্রস্তুত করা যায়নি।' : '') +
-                ((job.result?.unchangedArticles ?? 0) > 0 ? ' আগে অনূদিত পোস্টগুলো ডাটাবেজ থেকে দেখানো হচ্ছে।' : '')
+                banglaNumber.format(job.saved) + 'টি সর্বশেষ খবর পড়ার জন্য প্রস্তুত।' +
+                (job.saved < 6 ? ' ছয়টি পোর্টালের সবগুলো থেকে সম্পূর্ণ খবর প্রস্তুত করা যায়নি।' : '') +
+                ((job.result?.unchangedArticles ?? 0) > 0 ? ' আগে অনুবাদ করা খবরও এই তালিকায় আছে।' : '')
               )}
-              {(job.stage === 'failed' || job.stage === 'timed-out') && job.message}
+              {(job.stage === 'failed' || job.stage === 'timed-out') && (job.message === 'সার্ভার বন্ধ হচ্ছে।'
+                ? 'সার্ভার পুনরায় চালু করার সময় সংগ্রহ থেমে গেছে। আবার চেষ্টা করুন।' : job.message)}
             </div>
 
             {fallbackAvailable && (
@@ -160,18 +161,18 @@ export function PipelinePanel({ onArticleOpen }: { onArticleOpen?: () => void })
             )}
             {job.mode === 'latest' && (job.result?.unavailableSources.length ?? 0) > 0 && (
               <p className="mt-3 text-sm text-muted-foreground">
-                যেসব উৎসের সর্বশেষ পোস্ট প্রস্তুত করা যায়নি — {job.result?.unavailableSources.join(', ')}।
+                যেসব উৎসের সর্বশেষ খবর প্রস্তুত করা যায়নি — {job.result?.unavailableSources.join(', ')}।
               </p>
             )}
             {!running && remaining > 0 && (
               <p className="mt-2 text-sm text-muted-foreground">
-                পরের রান {banglaNumber.format(Math.floor(remaining / 60))} মিনিট {banglaNumber.format(remaining % 60)} সেকেন্ড পরে।
+                আবার খবর সংগ্রহ করা যাবে {banglaNumber.format(Math.floor(remaining / 60))} মিনিট {banglaNumber.format(remaining % 60)} সেকেন্ড পরে।
               </p>
             )}
             {articles.length > 0 && (
               <details className="mt-4 text-sm">
                 <summary className="text-link w-fit cursor-pointer">
-                  এই রানের {banglaNumber.format(articles.length)}টি পোস্ট
+                  এবারের {banglaNumber.format(articles.length)}টি খবর
                 </summary>
                 <ul className="mt-3 space-y-2 text-base">
                   {articles.map((article) => (

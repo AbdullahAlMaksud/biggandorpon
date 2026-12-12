@@ -167,7 +167,7 @@
   .brand-wordmark { width: 145px; }
   .edition-date svg { width: 44px; }
   .reader-tools { gap: 5px; }
-  .paper-header:has(.reader-tools button:nth-child(3)) .reader-tools button:nth-child(2) span { display: none; }
+  .reader-tools button:nth-child(2) span { display: none; }
 }
 @media (max-width: 767px) {
   .paper-nav { gap: 22px; font-size: 16px; }
@@ -180,8 +180,8 @@
   .reader-tools > button:nth-child(2), .theme-toggle { border: 0; width: 32px; }
   .paper-footer { flex-wrap: wrap; }
   .paper-footer p { order: 1; width: 100%; }
-  .masthead:has(.reader-tools button:nth-child(3)) { grid-template-columns: auto 1fr; }
-  .masthead:has(.reader-tools button:nth-child(3)) .edition-date { display: none; }
+  .masthead { grid-template-columns: auto 1fr; }
+  .masthead .edition-date { display: none; }
 }
 @media (max-width: 639px) {
   .site-container, .site-container.article-reader { padding-inline: 16px; }
