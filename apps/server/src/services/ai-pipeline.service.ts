@@ -243,71 +243,78 @@ export function createNewsPipeline(env: AppEnv) {
     result.selectedStories = ranked.length;
 
     await report({ stage: 'translating', total: ranked.length });
-    for (const { category, fresh, stored, originalSources, sourceCount, publishedDate } of ranked) {
-        if (mode === 'latest' && stored?.translationVersion === articleContentVersion && stored.body?.length) {
-          await ArticleModel.updateOne({ _id: stored._id }, { $set: { selectionMode: 'latest' } });
-          result.articleIds.push(stored._id.toString());
-          result.unchangedArticles++;
-          await report({
-            processed: result.articleIds.length + result.failedStories,
-            saved: result.articleIds.length, articleIds: [...result.articleIds],
-          });
-          continue;
-        }
-        const representative = [...fresh].sort((a, b) => b.snippet.length - a.snippet.length)[0]!;
-        try {
-          let translated: { title?: string; translation: string[]; body: ArticleBlock[]; translationVersion: number; translatedSource?: OriginalSource; coverImages?: CoverImage[] } | undefined = stored?.translationVersion === articleContentVersion && stored.body?.length && approvedNewsSource(stored.translatedSource?.url ?? '') ? {
-            translation: stored.translation ?? [], body: stored.body, translationVersion: articleContentVersion,
-            translatedSource: stored.translatedSource, coverImages: stored.coverImages,
-          } : undefined;
-          if (!translated) {
-            for (const candidate of [representative, ...fresh.filter((item) => item !== representative)]) {
-              try {
-                const { body, coverImages } = await readArticlePage(candidate.url, signal);
-                translated = {
-                  ...await ai.translateArticle(candidate.title, body, signal, coverImages),
-                  translatedSource: { name: candidate.name, url: candidate.url },
-                };
-                break;
-              } catch (error) {
-                if (isProviderUnavailable(error)) throw error;
-                signal.throwIfAborted();
-              }
-            }
+    // Give every selected story a first attempt before retrying another publisher
+    // for the same event. Otherwise a single slow story can consume the entire run.
+    const pending = ranked.map(story => ({
+      story,
+      candidates: [...story.fresh].sort((a, b) => b.snippet.length - a.snippet.length),
+    }));
+    while (pending.length) {
+      const task = pending.shift()!;
+      const { category, stored, originalSources, sourceCount, publishedDate } = task.story;
+      if (mode === 'latest' && stored?.translationVersion === articleContentVersion && stored.body?.length) {
+        await ArticleModel.updateOne({ _id: stored._id }, { $set: { selectionMode: 'latest' } });
+        result.articleIds.push(stored._id.toString());
+        result.unchangedArticles++;
+        await report({
+          processed: result.articleIds.length + result.failedStories,
+          saved: result.articleIds.length, articleIds: [...result.articleIds],
+        });
+        continue;
+      }
+      const representative = task.candidates.shift()!;
+      try {
+        let translated: { title?: string; translation: string[]; body: ArticleBlock[]; translationVersion: number; translatedSource?: OriginalSource; coverImages?: CoverImage[] } | undefined = stored?.translationVersion === articleContentVersion && stored.body?.length && approvedNewsSource(stored.translatedSource?.url ?? '') ? {
+          translation: stored.translation ?? [], body: stored.body, translationVersion: articleContentVersion,
+          translatedSource: stored.translatedSource, coverImages: stored.coverImages,
+        } : undefined;
+        if (!translated) {
+          try {
+            const { body, coverImages } = await readArticlePage(representative.url, signal);
+            translated = {
+              ...await ai.translateArticle(representative.title, body, signal, coverImages),
+              translatedSource: { name: representative.name, url: representative.url },
+            };
+          } catch (error) {
+            if (isProviderUnavailable(error)) throw error;
+            signal.throwIfAborted();
+            if (!task.candidates.length) throw error;
+            pending.push(task);
+            continue;
           }
-          if (!translated) throw new Error('Could not extract and translate a complete source article');
-          signal.throwIfAborted();
+        }
+        signal.throwIfAborted();
 
-          const update = {
-            ...translated,
-            summary: translated.translation.slice(0, 3),
-            category,
-            selectionMode: mode,
-            originalSources,
-            sourceCount,
-            publishedDate,
-            evidenceTitle: representative.title,
-            evidenceSnippet: representative.snippet,
-          };
-          if (stored) {
-            await ArticleModel.updateOne({ _id: stored._id }, { $set: update }, { runValidators: true });
-            result.articleIds.push(stored._id.toString());
-            result.updatedArticles++;
-          } else {
-            const created = await ArticleModel.create(update);
-            result.articleIds.push(created._id.toString());
-            result.insertedArticles++;
-          }
-          result.savedArticles++;
-        } catch (error) {
-          if (isProviderUnavailable(error)) throw error;
-          signal.throwIfAborted();
-          console.error('Could not publish a selected story', {
-            errorType: error instanceof Error ? error.name : 'Unknown',
-          });
-          result.failedStories++;
-          if (mode === 'latest') result.unavailableSources.push(representative.name);
+        const update = {
+          ...translated,
+          summary: translated.translation.slice(0, 3),
+          category,
+          selectionMode: mode,
+          originalSources,
+          sourceCount,
+          publishedDate,
+          evidenceTitle: representative.title,
+          evidenceSnippet: representative.snippet,
+        };
+        if (stored) {
+          await ArticleModel.updateOne({ _id: stored._id }, { $set: update }, { runValidators: true });
+          result.articleIds.push(stored._id.toString());
+          result.updatedArticles++;
+        } else {
+          const created = await ArticleModel.create(update);
+          result.articleIds.push(created._id.toString());
+          result.insertedArticles++;
         }
+        result.savedArticles++;
+      } catch (error) {
+        if (isProviderUnavailable(error)) throw error;
+        signal.throwIfAborted();
+        console.error('Could not publish a selected story', {
+          errorType: error instanceof Error ? error.name : 'Unknown',
+        });
+        result.failedStories++;
+        if (mode === 'latest') result.unavailableSources.push(representative.name);
+      }
       await report({
         processed: result.articleIds.length + result.failedStories,
         saved: result.articleIds.length,

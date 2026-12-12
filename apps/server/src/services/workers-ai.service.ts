@@ -177,7 +177,7 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
       const body = articleBodySchema.parse(sourceBody);
       const coverImages = coverImageSchema.array().parse(images);
       const runs = translationTargets(body, coverImages);
-      const chunkSize = 2200;
+      const chunkSize = 1800;
       const segments = segmentTargets(runs, chunkSize);
       const translatedParts: string[] = [];
       let translatedTitle = '';
@@ -186,7 +186,7 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
         const chunk: Segment[] = [];
         const previous = translatedParts.slice(-6).join(' ').slice(-450);
         let length = 0;
-        while (offset < segments.length && chunk.length < 48 && (length + segments[offset]!.text.length <= chunkSize || chunk.length === 0)) {
+        while (offset < segments.length && chunk.length < 16 && (length + segments[offset]!.text.length <= chunkSize || chunk.length === 0)) {
           const segment = segments[offset++]!;
           chunk.push(segment);
           length += segment.text.length;
@@ -198,28 +198,61 @@ export function createWorkersAI(env: Pick<AppEnv, 'CLOUDFLARE_ACCOUNT_ID' | 'CLO
           offset -= chunk.length - split;
           chunk.length = split;
         }
+        const batch = {
+          title, existingHeadline: translatedTitle || undefined, previous,
+          next: segments[offset]?.text.slice(0, 300), segments: chunk,
+        };
+        const verified: { id: number; text: string }[] = [];
         const result = await generate(
           'translation',
           translationInstructions,
-          { title, existingHeadline: translatedTitle || undefined, previous,
-            next: segments[offset]?.text.slice(0, 300), segments: chunk },
+          batch,
           translationJsonSchema,
           (value) => {
             const parsed = translationSchema.parse(value);
-            checkTranslation(chunk, parsed.texts);
-            return parsed;
+            // Keep a valid headline through paragraph retries, even when only a caption needs repair.
+            if (!translatedTitle && newsHeadlineSchema.safeParse(parsed.title).success) {
+              try {
+                checkHeadline(parsed.title);
+                translatedTitle = parsed.title;
+                batch.existingHeadline = translatedTitle;
+              } catch (error) {
+                if (!(error instanceof TranslationError)) throw error;
+              }
+            }
+            const pending = batch.segments;
+            if (parsed.texts.some(output => !pending.some(item => item.id === output.id))) {
+              throw new TranslationError('Output only the requested segment IDs.');
+            }
+            // Retry only failed paragraphs. Keep a whole paragraph together so
+            // links and the surrounding words are always translated in context.
+            const retry: Segment[] = [];
+            const issues: string[] = [];
+            for (const group of new Set(pending.map(item => item.group))) {
+              const inputs = pending.filter(item => item.group === group);
+              const outputs = parsed.texts.filter(output => inputs.some(item => item.id === output.id));
+              try {
+                checkTranslation(inputs, outputs);
+                verified.push(...outputs);
+              } catch (error) {
+                if (!(error instanceof TranslationError)) throw error;
+                issues.push(error.message);
+                retry.push(...inputs);
+              }
+            }
+            if (retry.length) {
+              batch.segments = retry;
+              // Use only the surrounding context for the smaller repair request.
+              batch.previous = (previous + ' ' + chunk.filter(item => item.id < retry[0]!.id)
+                .map(item => verified.find(output => output.id === item.id)?.text).join(' ')).slice(-450);
+              batch.next = segments[retry.at(-1)!.id + 1]?.text.slice(0, 300);
+              throw new TranslationError(issues.slice(0, 4).join(' '));
+            }
+            checkTranslation(chunk, verified);
+            return { title: parsed.title, texts: verified };
           },
           signal,
         );
-        // Keep verified paragraphs even if this batch suggested a short or malformed headline.
-        if (!translatedTitle && newsHeadlineSchema.safeParse(result.title).success) {
-          try {
-            checkHeadline(result.title);
-            translatedTitle = result.title;
-          } catch (error) {
-            if (!(error instanceof TranslationError)) throw error;
-          }
-        }
         for (const { id, text } of result.texts) {
           const source = segments[id]!.text;
           translatedParts[id] = (/^\s/.test(source) ? ' ' : '') + text.trim() + (/\s$/.test(source) ? ' ' : '');

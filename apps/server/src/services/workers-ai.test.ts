@@ -41,8 +41,12 @@ test('retries untranslated prose while keeping English proper names', async () =
   let calls = 0;
   const ai = createWorkersAI(env, async (_url, options) => {
     const { messages } = JSON.parse(String(options?.body));
-    if (++calls === 2) assert.match(messages[0].content, /Translate the English prose in segment 0/);
-    return success({ title, texts: [{ id: 0, text: calls === 1 ? source : translated }, { id: 1, text: 'NASA' }] });
+    if (++calls === 2) {
+      assert.match(messages[0].content, /Translate the English prose in segment 0/);
+      assert.deepEqual(JSON.parse(messages[1].content).segments.map((item: Segment) => item.id), [0]);
+      return success({ title, texts: [{ id: 0, text: translated }] });
+    }
+    return success({ title, texts: [{ id: 0, text: source }, { id: 1, text: 'NASA' }] });
   });
   const result = await ai.translateArticle('New results', [
     { type: 'paragraph', content: [{ text: source, marks: [] }] },
@@ -75,7 +79,7 @@ test('assembles a long translated paragraph without losing its link, headline or
     const { messages } = JSON.parse(String(options?.body));
     const { segments, existingHeadline } = JSON.parse(messages[1].content);
     assert.equal(existingHeadline, calls++ ? title : undefined);
-    assert.ok(segments[0].text.length <= 2200);
+    assert.ok(segments[0].text.length <= 1800);
     return success({ title, texts: segments.map(({ id, text }: { id: number; text: string }) =>
       ({ id, text: text.replaceAll('The researchers measured the distance.', 'গবেষকেরা দূরত্ব মেপেছেন।').replace('They observed 12 planets.', 'তাঁরা ১২টি গ্রহ দেখেছেন।') })) });
   });
@@ -153,4 +157,24 @@ test('repairs an invalid headline separately without translating the article aga
   assert.deepEqual(requests, ['translation', 'headline']);
   assert.equal(result.title, headline);
   assert.deepEqual(result.translation, [lead]);
+});
+
+test('requests all linked spans of a missing paragraph and retains verified neighbours', async () => {
+  const seen: number[][] = [];
+  const ai = createWorkersAI(env, async (_url, options) => {
+    const { messages } = JSON.parse(String(options?.body));
+    const { segments } = JSON.parse(messages[1].content);
+    seen.push(segments.map((item: Segment) => item.id));
+    if (seen.length === 1) {
+      return success({ title: headline, texts: [{ id: 0, text: 'পর্যবেক্ষণ' }, { id: 1, text: 'এটি দেখেছে' }] });
+    }
+    return success({ title: 'ভুল', texts: [{ id: 1, text: 'এটি দেখেছে' }, { id: 2, text: 'নাসা' }] });
+  });
+  const result = await ai.translateArticle('Observations', [
+    { type: 'heading', level: 2, content: [{ text: 'Observations', marks: [] }] },
+    { type: 'paragraph', content: [{ text: 'It was seen by ', marks: [] }, { text: 'NASA', href: 'https://www.nasa.gov/', marks: [] }] },
+  ], signal);
+  assert.deepEqual(seen, [[0, 1, 2], [1, 2]]);
+  assert.equal(result.title, headline);
+  assert.deepEqual(result.translation, ['পর্যবেক্ষণ', 'এটি দেখেছে নাসা']);
 });
