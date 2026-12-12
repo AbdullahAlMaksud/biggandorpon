@@ -3,7 +3,7 @@ import type { Article } from '@dorpon/shared';
 import { ArticleModel } from '../models/article.model.js';
 import { corrections, type Correction } from './edition-2026-12-12.js';
 
-type Archived = Pick<Article, 'body' | 'translation' | 'coverImages'>;
+type Archived = Pick<Article, 'translation' | 'coverImages'> & { body?: Article['body'] };
 
 function replaceDescriptions<K extends 'alt' | 'credit'>(items: Record<K, string>[], key: K, values: string[]) {
   const originals = [...new Set(items.map(item => item[key]).filter(Boolean))];
@@ -14,7 +14,7 @@ function replaceDescriptions<K extends 'alt' | 'credit'>(items: Record<K, string
 }
 
 export function correctArticle(article: Archived, correction: Correction) {
-  const body = articleBodySchema.parse(article.body);
+  const body = articleBodySchema.parse(article.body ?? []);
   const coverImages = coverImageSchema.array().parse(article.coverImages);
   const runs = body.length ? articleTextSegments(body) : article.translation.map(text => ({ text }));
   for (const [index, text] of Object.entries(correction.runs ?? {})) {
