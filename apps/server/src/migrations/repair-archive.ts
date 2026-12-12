@@ -13,7 +13,7 @@ function replaceDescriptions<K extends 'alt' | 'credit'>(items: Record<K, string
   }
 }
 
-export function correctArticle(article: Archived, correction: Correction) {
+export function correctArticle(article: Archived, correction: Correction, revision = correction.updatedAt) {
   const body = articleBodySchema.parse(article.body ?? []);
   const coverImages = coverImageSchema.array().parse(article.coverImages);
   const runs = body.length ? articleTextSegments(body) : article.translation.map(text => ({ text }));
@@ -22,8 +22,11 @@ export function correctArticle(article: Archived, correction: Correction) {
     if (!run) throw new Error('Article structure changed');
     run.text = text;
   }
-  replaceDescriptions([...coverImages, ...body.filter(block => block.type === 'image')], 'alt', correction.alt);
-  replaceDescriptions(coverImages, 'credit', correction.credit);
+  // The second pass edits text only. Distinct original captions can share a translation.
+  if (revision !== correction.revisedAt) {
+    replaceDescriptions([...coverImages, ...body.filter(block => block.type === 'image')], 'alt', correction.alt);
+    replaceDescriptions(coverImages, 'credit', correction.credit);
+  }
   const cleaned = body.filter(block => block.type !== 'paragraph' ||
     !/^\s*<iframe\b[^>]*><\/iframe>\s*$/i.test(block.content.map(run => run.text).join('')));
   const translation = cleaned.length ? articlePlainText(cleaned) : runs.map(run => run.text);
@@ -36,13 +39,15 @@ export function correctArticle(article: Archived, correction: Correction) {
 
 // Both reads and writes match the reviewed revision. Later edits and restarts are safe.
 export async function repairArchive() {
-  const revisions = corrections.map(({ id, updatedAt }) => ({ _id: id, updatedAt: new Date(updatedAt) }));
+  const revisions = corrections.map(({ id, updatedAt, revisedAt }) => ({
+    _id: id, updatedAt: { $in: revisedAt ? [new Date(updatedAt), new Date(revisedAt)] : [new Date(updatedAt)] },
+  }));
   const articles = await ArticleModel.find({ $or: revisions })
-    .select('_id body translation coverImages').lean<(Archived & { _id: { toString(): string } })[]>();
+    .select('_id updatedAt body translation coverImages').lean<(Archived & { _id: { toString(): string }; updatedAt: Date })[]>();
   for (const article of articles) {
     const index = corrections.findIndex(item => item.id === article._id.toString());
     try {
-      await ArticleModel.updateOne(revisions[index]!, { $set: correctArticle(article, corrections[index]!) }, { runValidators: true });
+      await ArticleModel.updateOne({ _id: article._id.toString(), updatedAt: article.updatedAt }, { $set: correctArticle(article, corrections[index]!, article.updatedAt.toISOString()) }, { runValidators: true });
     } catch (error) {
       console.error('Archive correction failed', { id: article._id, errorType: error instanceof Error ? error.name : 'Unknown' });
     }
